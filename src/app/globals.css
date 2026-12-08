@@ -1,0 +1,200 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #faf8f5;
+  --ink: #1e1e24;
+  --surface: #ffffff;
+  --grid-line: rgba(30, 30, 36, 0.08);
+  --sticky-yellow: #ffd166;
+  --coral: #ff6b6b;
+  --teal: #06d6a0;
+  --cobalt: #118ab2;
+}
+
+@theme inline {
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
+  --font-mono: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  text-rendering: optimizeLegibility;
+}
+
+/* Large-scale open math-notebook graph paper (72px squares) */
+.kagaz-notebook-grid {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1.25px, transparent 1.25px),
+    linear-gradient(to bottom, var(--grid-line) 1.25px, transparent 1.25px);
+  background-size: 72px 72px;
+}
+
+/* Expressive rounded display headings */
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Tactile Neo-Brutalist tabletop surfaces */
+.nb-card {
+  background-color: var(--surface);
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0px var(--ink);
+}
+
+.nb-card-lg {
+  background-color: var(--surface);
+  border: 2.5px solid var(--ink);
+  box-shadow: 6px 6px 0px var(--ink);
+}
+
+.nb-panel {
+  background-color: var(--paper);
+  border: 2.5px solid var(--ink);
+  box-shadow: 3px 3px 0px var(--ink);
+}
+
+.nb-btn {
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0px var(--ink);
+  transition:
+    transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 120ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 120ms ease;
+}
+
+.nb-btn:hover:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px var(--ink);
+}
+
+.nb-btn:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 0px 0px 0px var(--ink);
+}
+
+.nb-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.nb-btn-sm {
+  border: 2.5px solid var(--ink);
+  box-shadow: 3px 3px 0px var(--ink);
+  transition:
+    transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 110ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 110ms ease;
+}
+
+.nb-btn-sm:hover:not(:disabled) {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1.5px 1.5px 0px var(--ink);
+}
+
+.nb-btn-sm:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 0px 0px 0px var(--ink);
+}
+
+.nb-btn-sm:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.nb-input {
+  background-color: var(--surface);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  box-shadow: 3px 3px 0px var(--ink);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    background-color 120ms ease;
+}
+
+.nb-input:focus {
+  outline: none;
+  background-color: #fffef7;
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0px var(--ink);
+}
+
+@keyframes kagaz-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kagaz-float {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1deg);
+  }
+}
+
+@keyframes bingo-strike-draw {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.35;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes bingo-cell-pop {
+  0% {
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-kagaz-in {
+  animation: kagaz-pop-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-kagaz-float {
+  animation: kagaz-float 4.5s ease-in-out infinite;
+}
+
+.animate-bingo-strike {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: bingo-strike-draw 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-bingo-pop {
+  animation: bingo-cell-pop 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-kagaz-in,
+  .animate-kagaz-float,
+  .animate-bingo-strike,
+  .animate-bingo-pop,
+  .nb-btn,
+  .nb-btn-sm {
+    animation: none;
+    transition: none;
+  }
+}

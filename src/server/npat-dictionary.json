@@ -1,0 +1,158 @@
+{
+  "A": {
+    "name": { "common": ["Alice", "Alex", "Aaron", "Amelia"], "rare": ["Aurelia", "Archimedes", "Anastasia", "Atticus"] },
+    "place": { "common": ["Athens", "Austin", "Atlanta", "Amsterdam"], "rare": ["Antananarivo", "Albuquerque", "Andorra", "Acapulco"] },
+    "animal": { "common": ["Ant", "Alligator", "Alpaca", "Ape"], "rare": ["Axolotl", "Armadillo", "Aardvark", "Albatross"] },
+    "thing": { "common": ["Apple", "Anchor", "Apron", "Arrow"], "rare": ["Abacus", "Astrolabe", "Accordion", "Anvil"] }
+  },
+  "B": {
+    "name": { "common": ["Bob", "Bella", "Ben", "Brian"], "rare": ["Barnaby", "Beatrice", "Balthazar", "Bronwyn"] },
+    "place": { "common": ["Boston", "Berlin", "Bangkok", "Brazil"], "rare": ["Bora Bora", "Budapest", "Brisbane", "Bhutan"] },
+    "animal": { "common": ["Bear", "Bee", "Bat", "Beaver"], "rare": ["Baboon", "Barracuda", "Bandicoot", "Beluga"] },
+    "thing": { "common": ["Ball", "Book", "Bottle", "Bicycle"], "rare": ["Barometer", "Binoculars", "Boomerang", "Banjolele"] }
+  },
+  "C": {
+    "name": { "common": ["Charlie", "Clara", "Caleb", "Chloe"], "rare": ["Cassiopeia", "Cornelius", "Calliope", "Caspian"] },
+    "place": { "common": ["Chicago", "Cairo", "Canada", "China"], "rare": ["Casablanca", "Copenhagen", "Carthage", "Chamonix"] },
+    "animal": { "common": ["Cat", "Cow", "Camel", "Crab"], "rare": ["Capybara", "Chameleon", "Chinchilla", "Cassowary"] },
+    "thing": { "common": ["Chair", "Clock", "Camera", "Candle"], "rare": ["Compass", "Chandelier", "Calibrator", "Catapult"] }
+  },
+  "D": {
+    "name": { "common": ["David", "Daisy", "Daniel", "Diana"], "rare": ["Desdemona", "Dorian", "Demetrius", "Dahlia"] },
+    "place": { "common": ["Dallas", "Denver", "Delhi", "Denmark"], "rare": ["Dubrovnik", "Damascus", "Darjeeling", "Dakar"] },
+    "animal": { "common": ["Dog", "Duck", "Deer", "Dolphin"], "rare": ["Dingo", "Dragonfly", "Dormouse", "Dugong"] },
+    "thing": { "common": ["Desk", "Drum", "Door", "Diamond"], "rare": ["Dynamo", "Drawbridge", "Dandelion", "Diorama"] }
+  },
+  "E": {
+    "name": { "common": ["Emma", "Ethan", "Elena", "Eric"], "rare": ["Esmeralda", "Ezekiel", "Evangeline", "Euripides"] },
+    "place": { "common": ["Egypt", "England", "Edinburgh", "Estonia"], "rare": ["Eindhoven", "Eritrea", "Esfahan", "El Salvador"] },
+    "animal": { "common": ["Elephant", "Eagle", "Eel", "Elk"], "rare": ["Echidna", "Emu", "Ermine", "Egret"] },
+    "thing": { "common": ["Envelope", "Eraser", "Engine", "Easel"], "rare": ["Epaulette", "Espresso", "Emerald", "Ellipsoid"] }
+  },
+  "F": {
+    "name": { "common": ["Frank", "Fiona", "Felix", "Faith"], "rare": ["Ferdinand", "Francesca", "Fabian", "Freya"] },
+    "place": { "common": ["France", "Florida", "Florence", "Fiji"], "rare": ["Fukuoka", "Frankfurt", "Fez", "Faroe"] },
+    "animal": { "common": ["Fox", "Frog", "Fish", "Flamingo"], "rare": ["Ferret", "Firefly", "Falcon", "Fennec"] },
+    "thing": { "common": ["Fan", "Fork", "Feather", "Flag"], "rare": ["Fountain", "Flute", "Filigree", "Furnace"] }
+  },
+  "G": {
+    "name": { "common": ["Grace", "George", "Gavin", "Gina"], "rare": ["Guinevere", "Gideon", "Galileo", "Genevieve"] },
+    "place": { "common": ["Germany", "Greece", "Geneva", "Georgia"], "rare": ["Galapagos", "Granada", "Genoa", "Greenland"] },
+    "animal": { "common": ["Giraffe", "Goat", "Goose", "Gorilla"], "rare": ["Gazelle", "Gecko", "Gopher", "Guanaco"] },
+    "thing": { "common": ["Guitar", "Globe", "Glass", "Glove"], "rare": ["Gondola", "Gramophone", "Gauntlet", "Gyroscope"] }
+  },
+  "H": {
+    "name": { "common": ["Hannah", "Henry", "Hazel", "Harry"], "rare": ["Horatio", "Hermione", "Hector", "Helena"] },
+    "place": { "common": ["Hawaii", "Houston", "Hungary", "Hanoi"], "rare": ["Helsinki", "Havana", "Hiroshima", "Hobart"] },
+    "animal": { "common": ["Horse", "Hawk", "Hamster", "Hippo"], "rare": ["Hedgehog", "Hyena", "Heron", "Hummingbird"] },
+    "thing": { "common": ["Hammer", "Hat", "Helmet", "Harp"], "rare": ["Harmonica", "Hourglass", "Hammock", "Helix"] }
+  },
+  "I": {
+    "name": { "common": ["Isaac", "Iris", "Ivan", "Isabel"], "rare": ["Icarus", "Isadora", "Ignatius", "Imogen"] },
+    "place": { "common": ["India", "Italy", "Iceland", "Ireland"], "rare": ["Istanbul", "Innsbruck", "Iguazu", "Ibiza"] },
+    "animal": { "common": ["Iguana", "Impala", "Ibis", "Insect"], "rare": ["Indri", "Irukandji", "Ichneumon", "Isopod"] },
+    "thing": { "common": ["Igloo", "Ink", "Iron", "Island"], "rare": ["Incubator", "Icicle", "Instrument", "Illuminator"] }
+  },
+  "J": {
+    "name": { "common": ["Jack", "Julia", "James", "Jade"], "rare": ["Jasper", "Josephine", "Jethro", "Juniper"] },
+    "place": { "common": ["Japan", "Jamaica", "Jakarta", "Jordan"], "rare": ["Jaipur", "Johannesburg", "Jericho", "Jodhpur"] },
+    "animal": { "common": ["Jaguar", "Jellyfish", "Jackal", "Jay"], "rare": ["Jerboa", "Jabiru", "Jackrabbit", "Junco"] },
+    "thing": { "common": ["Jacket", "Jar", "Jewel", "Jigsaw"], "rare": ["Jukebox", "Javelin", "Joystick", "Journal"] }
+  },
+  "K": {
+    "name": { "common": ["Kevin", "Kate", "Kabir", "Kylie"], "rare": ["Kestrel", "Katarina", "Kenji", "Killian"] },
+    "place": { "common": ["Kenya", "Kyoto", "Kansas", "Korea"], "rare": ["Kathmandu", "Krakow", "Kigali", "Kamchatka"] },
+    "animal": { "common": ["Kangaroo", "Koala", "Kiwi", "Kitten"], "rare": ["Kingfisher", "Komodo", "Kookaburra", "Krill"] },
+    "thing": { "common": ["Kite", "Key", "Kettle", "Knife"], "rare": ["Kaleidoscope", "Kayak", "Keyboard", "Knapsack"] }
+  },
+  "L": {
+    "name": { "common": ["Liam", "Lily", "Lucas", "Laura"], "rare": ["Lysander", "Lavinia", "Leopold", "Lorelei"] },
+    "place": { "common": ["London", "Lisbon", "Lima", "Laos"], "rare": ["Luxembourg", "Ljubljana", "Lapland", "Lombok"] },
+    "animal": { "common": ["Lion", "Leopard", "Llama", "Lobster"], "rare": ["Lemur", "Lynx", "Ladybug", "Lorikeet"] },
+    "thing": { "common": ["Lamp", "Ladder", "Lock", "Lantern"], "rare": ["Locket", "Loom", "Lighthouse", "Labyrinth"] }
+  },
+  "M": {
+    "name": { "common": ["Maya", "Mason", "Mia", "Mark"], "rare": ["Maximilian", "Mirabelle", "Mordecai", "Marigold"] },
+    "place": { "common": ["Miami", "Madrid", "Mexico", "Mumbai"], "rare": ["Marrakech", "Montevideo", "Madagascar", "Machu Picchu"] },
+    "animal": { "common": ["Monkey", "Mouse", "Moose", "Mole"], "rare": ["Meerkat", "Manatee", "Marmot", "Macaw"] },
+    "thing": { "common": ["Mirror", "Map", "Magnet", "Mug"], "rare": ["Microscope", "Metronome", "Marimba", "Medallion"] }
+  },
+  "N": {
+    "name": { "common": ["Noah", "Nora", "Nathan", "Nina"], "rare": ["Nautilus", "Nefertiti", "Nikolai", "Nadine"] },
+    "place": { "common": ["Nepal", "Norway", "New York", "Nairobi"], "rare": ["Naples", "Namibia", "Nagasaki", "Nicosia"] },
+    "animal": { "common": ["Newt", "Nightingale", "Narwhal", "Numbat"], "rare": ["Nautilus", "Nuthatch", "Nilgai", "Nene"] },
+    "thing": { "common": ["Notebook", "Nail", "Needle", "Net"], "rare": ["Necklace", "Navigator", "Nightlight", "Nozzle"] }
+  },
+  "O": {
+    "name": { "common": ["Oliver", "Olivia", "Owen", "Omar"], "rare": ["Octavia", "Orpheus", "Ophelia", "Odin"] },
+    "place": { "common": ["Oslo", "Osaka", "Oregon", "Oman"], "rare": ["Oaxaca", "Ottawa", "Okinawa", "Odessa"] },
+    "animal": { "common": ["Owl", "Octopus", "Otter", "Ostrich"], "rare": ["Ocelot", "Okapi", "Orangutan", "Oryx"] },
+    "thing": { "common": ["Oven", "Oar", "Onion", "Ornament"], "rare": ["Oboe", "Obelisk", "Odometer", "Origami"] }
+  },
+  "P": {
+    "name": { "common": ["Paul", "Penny", "Peter", "Priya"], "rare": ["Persephone", "Phineas", "Penelope", "Pascal"] },
+    "place": { "common": ["Paris", "Peru", "Poland", "Prague"], "rare": ["Patagonia", "Pompeii", "Palermo", "Pyrenees"] },
+    "animal": { "common": ["Panda", "Penguin", "Parrot", "Pig"], "rare": ["Platypus", "Pangolin", "Porcupine", "Pelican"] },
+    "thing": { "common": ["Pen", "Pillow", "Plate", "Piano"], "rare": ["Parachute", "Pendulum", "Periscope", "Parchment"] }
+  },
+  "Q": {
+    "name": { "common": ["Quinn", "Queen", "Quentin", "Quincy"], "rare": ["Quintus", "Quirina", "Quetzal", "Quixote"] },
+    "place": { "common": ["Quebec", "Qatar", "Quito", "Queens"], "rare": ["Quimper", "Quetta", "Queenstown", "Queretaro"] },
+    "animal": { "common": ["Quail", "Quokka", "Quetzal", "Queenbee"], "rare": ["Quahog", "Quoll", "Quince", "Quailfish"] },
+    "thing": { "common": ["Quilt", "Quill", "Quartz", "Quarter"], "rare": ["Quadrant", "Quiver", "Quipu", "Quarterstaff"] }
+  },
+  "R": {
+    "name": { "common": ["Ryan", "Rachel", "Ruby", "Rosa"], "rare": ["Remington", "Rosalind", "Raphael", "Rowena"] },
+    "place": { "common": ["Rome", "Russia", "Reno", "Rwanda"], "rare": ["Reykjavik", "Rotterdam", "Rajasthan", "Riviera"] },
+    "animal": { "common": ["Rabbit", "Raccoon", "Robin", "Rhino"], "rare": ["Reindeer", "Redpanda", "Rattlesnake", "Rooster"] },
+    "thing": { "common": ["Ring", "Rope", "Radio", "Rocket"], "rare": ["Ruler", "Relic", "Reflector", "Rowboat"] }
+  },
+  "S": {
+    "name": { "common": ["Sam", "Sofia", "Simon", "Sara"], "rare": ["Seraphina", "Sebastian", "Socrates", "Solstice"] },
+    "place": { "common": ["Spain", "Seoul", "Sydney", "Seattle"], "rare": ["Santorini", "Samarkand", "Svalbard", "Stockholm"] },
+    "animal": { "common": ["Snake", "Shark", "Sheep", "Seal"], "rare": ["Salamander", "Seahorse", "Scorpion", "Starling"] },
+    "thing": { "common": ["Spoon", "Shoe", "Sofa", "Suitcase"], "rare": ["Sundial", "Saxophone", "Stethoscope", "Sketchbook"] }
+  },
+  "T": {
+    "name": { "common": ["Tom", "Tina", "Tyler", "Tara"], "rare": ["Theodora", "Thaddeus", "Tiberius", "Tallulah"] },
+    "place": { "common": ["Tokyo", "Texas", "Turkey", "Toronto"], "rare": ["Timbuktu", "Tasmania", "Tallinn", "Tuscany"] },
+    "animal": { "common": ["Tiger", "Turtle", "Turkey", "Toad"], "rare": ["Tapir", "Toucan", "Tarantula", "Tortoise"] },
+    "thing": { "common": ["Table", "Teapot", "Train", "Towel"], "rare": ["Telescope", "Tambourine", "Thermos", "Typewriter"] }
+  },
+  "U": {
+    "name": { "common": ["Uma", "Umar", "Uri", "Ursula"], "rare": ["Ulysses", "Ulrika", "Urban", "Umberto"] },
+    "place": { "common": ["Utah", "Uganda", "Ukraine", "Uruguay"], "rare": ["Ulaanbaatar", "Udaipur", "Utrecht", "Ushuaia"] },
+    "animal": { "common": ["Urchin", "Urial", "Uakari", "Unicorn"], "rare": ["Umbrellabird", "Uromastyx", "Underwing", "Uguisu"] },
+    "thing": { "common": ["Umbrella", "Uniform", "Urn", "Ukulele"], "rare": ["Ultralight", "Unicycle", "Utensil", "Ultrasonic"] }
+  },
+  "V": {
+    "name": { "common": ["Victor", "Vera", "Vance", "Violet"], "rare": ["Valentina", "Virgil", "Vivienne", "Valerian"] },
+    "place": { "common": ["Venice", "Vienna", "Vietnam", "Vermont"], "rare": ["Vladivostok", "Valparaiso", "Varanasi", "Versailles"] },
+    "animal": { "common": ["Vulture", "Viper", "Vole", "Vicuna"], "rare": ["Vampirebat", "Vervet", "Vaquita", "Vireo"] },
+    "thing": { "common": ["Vase", "Violin", "Van", "Vest"], "rare": ["Visor", "Velcro", "Vacuum", "Ventilator"] }
+  },
+  "W": {
+    "name": { "common": ["Will", "Wendy", "Walter", "Wren"], "rare": ["Wilhelmina", "Winston", "Winifred", "Wolfgang"] },
+    "place": { "common": ["Wales", "Warsaw", "Wichita", "Windsor"], "rare": ["Wellington", "Winnipeg", "Waterloo", "Wroclaw"] },
+    "animal": { "common": ["Whale", "Wolf", "Walrus", "Wombat"], "rare": ["Weasel", "Woodpecker", "Wolverine", "Wallaby"] },
+    "thing": { "common": ["Watch", "Wheel", "Window", "Wrench"], "rare": ["Windmill", "Whistle", "Watercolor", "Weathervane"] }
+  },
+  "X": {
+    "name": { "common": ["Xavier", "Xena", "Xander", "Xiao"], "rare": ["Xerxes", "Ximena", "Xenophon", "Xiomara"] },
+    "place": { "common": ["Xian", "Xiamen", "Xalapa", "Xochimilco"], "rare": ["Xanadu", "Xanten", "Xingtai", "Xinyang"] },
+    "animal": { "common": ["Xerus", "Xantus", "Xenops", "Xiphias"], "rare": ["Xenopus", "Xolo", "Xanthid", "Xeme"] },
+    "thing": { "common": ["Xylophone", "Xray", "Xerox", "Xbox"], "rare": ["Xiphoid", "Xylograph", "Xebec", "Xenolith"] }
+  },
+  "Y": {
+    "name": { "common": ["Yara", "Yusuf", "Yves", "Yuna"], "rare": ["Yolanda", "Yuri", "Ygraine", "Yosef"] },
+    "place": { "common": ["York", "Yemen", "Yukon", "Yokohama"], "rare": ["Yellowstone", "Yerevan", "Yogyakarta", "Yalta"] },
+    "animal": { "common": ["Yak", "Yellowfin", "Yabby", "Yeti"], "rare": ["Yellowhammer", "Yacare", "Yapok", "Yponomeuta"] },
+    "thing": { "common": ["Yarn", "Yo-yo", "Yacht", "Yardstick"], "rare": ["Yurt", "Yoke", "Yearbook", "Yarrow"] }
+  },
+  "Z": {
+    "name": { "common": ["Zack", "Zoe", "Zane", "Zara"], "rare": ["Zephyr", "Zenobia", "Zachariah", "Zelda"] },
+    "place": { "common": ["Zurich", "Zambia", "Zagreb", "Zimbabwe"], "rare": ["Zanzibar", "Zaragoza", "Zermatt", "Zakopane"] },
+    "animal": { "common": ["Zebra", "Zebu", "Zander", "Zorilla"], "rare": ["Zokor", "Zebrafinch", "Zigzag", "Zebrahead"] },
+    "thing": { "common": ["Zipper", "Zero", "Zither", "Zeppelin"], "rare": ["Zinc", "Zodiac", "Ziggurat", "Zoomlens"] }
+  }
+}
