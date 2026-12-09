@@ -1,36 +1,76 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { BattleshipArena } from "@/components/BattleshipArena";
 import { BingoGameArena } from "@/components/BingoGameArena";
+import { ChessGameArena } from "@/components/ChessGameArena";
+import { ContactGameArena } from "@/components/ContactGameArena";
 import { DotsBoxesArena } from "@/components/DotsBoxesArena";
+import { SessionLeaderboardStrip } from "@/components/GameRulesDrawer";
 import {
+  AVATAR_COUNT,
+  AVATAR_INK_COLORS,
   BackArrowIcon,
   BotFaceIcon,
   CheckDoodleIcon,
+  DOODLE_AVATAR_NAMES,
   GameArtwork,
   KagazBrandMark,
+  PaperCrownIcon,
   PlayerAvatarBadge,
   RoomCopyIcon,
   SoundToggleIcon,
+  ThemeMoonIcon,
+  ThemeSunIcon,
 } from "@/components/KagazIllustrations";
+import { JustChatArena } from "@/components/JustChatArena";
 import { NpatGameArena } from "@/components/NpatGameArena";
 import { ScribbleGameArena } from "@/components/ScribbleGameArena";
 import { SpotlightCard } from "@/components/SpotlightCard";
+import { TeacherPreviewModal } from "@/components/TeacherPreviewModal";
+import { TruthDareArena } from "@/components/TruthDareArena";
+import { UltimateTttArena } from "@/components/UltimateTttArena";
+import { UnoGameArena } from "@/components/UnoGameArena";
+import { WordBombArena } from "@/components/WordBombArena";
+import { WordleArena } from "@/components/WordleArena";
 import {
-  playPlayfulChime,
+  useAvatarPreference,
+  useBotDifficultyPreference,
   useDisplayNamePreference,
+  usePlayModePreference,
   useSoundPreference,
+  useThemePreference,
 } from "@/hooks/useKagazPreferences";
 import { useKagazRoomSocket } from "@/hooks/useKagazRoomSocket";
 import { GAME_CATALOG, getGameById } from "@/lib/games";
+import { playSound } from "@/lib/soundEngine";
 import {
   gameIdSchema,
   type BotDifficulty,
+  type ChessTimeControl,
   type GameId,
 } from "@/types/kagaz";
 
 const ONBOARDED_KEY = "kagaz_onboarded";
+
+const CHESS_CLOCK_PRESETS: readonly {
+  id: ChessTimeControl;
+  label: string;
+}[] = [
+  { id: "bullet", label: "Bullet (1+0)" },
+  { id: "blitz", label: "Blitz (3+2)" },
+  { id: "rapid", label: "Rapid (10+0)" },
+  { id: "untimed", label: "No Timer" },
+] as const;
+
+const DEFAULT_DOODLE_NAMES = [
+  "DoodleFox",
+  "SketchOwl",
+  "InkPanda",
+  "PaperTiger",
+  "NotebookCat",
+] as const;
 
 const BOT_TIERS: readonly {
   id: BotDifficulty;
@@ -49,8 +89,15 @@ const BOT_TIERS: readonly {
 export function KagazLobbyWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { isDark, toggleTheme } = useThemePreference();
   const { soundEnabled, toggleSound } = useSoundPreference();
   const { savedDisplayName, persistDisplayName } = useDisplayNamePreference();
+  const { avatarId, avatarColor, setAvatar, cycleAvatar } =
+    useAvatarPreference();
+  const { playMode, setPlayMode, togglePlayMode } = usePlayModePreference();
+  const { botDifficulty, setBotDifficulty } = useBotDifficultyPreference();
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const {
     playerId,
     connectionState,
@@ -59,10 +106,13 @@ export function KagazLobbyWorkspace() {
     clearError,
     createRoom,
     joinRoom,
+    updateProfile,
     toggleReady,
     selectGame,
     startMatch,
     setBotOpponent,
+    setUnoBotCount,
+    setChessTimeControl,
     returnToLobby,
     leaveRoom,
     enterBingoSetup,
@@ -84,6 +134,42 @@ export function KagazLobbyWorkspace() {
     scribblePlayAgain,
     dotsDrawEdge,
     dotsPlayAgain,
+    wordbombSubmit,
+    wordbombPlayAgain,
+    utttPlayMove,
+    utttPlayAgain,
+    battleshipSetFleet,
+    battleshipFire,
+    battleshipPlayAgain,
+    justchatSend,
+    justchatReact,
+    justchatTyping,
+    wordleGuess,
+    wordleHint,
+    wordlePlayAgain,
+    truthdareSetVibe,
+    truthdareSetParticipants,
+    truthdareSpin,
+    truthdarePickCard,
+    truthdareAddCustom,
+    truthdareNextTurn,
+    contactSetWord,
+    contactSubmitClue,
+    contactTrigger,
+    contactWordmasterGuess,
+    contactCrackSecret,
+    contactSurrender,
+    contactPlayAgain,
+    unoPlayCard,
+    unoDrawCard,
+    unoCallUno,
+    unoCatch,
+    unoPlayAgain,
+    chessMove,
+    chessOfferDraw,
+    chessRespondDraw,
+    chessResign,
+    chessPlayAgain,
   } = useKagazRoomSocket();
 
   const initialGameParam = searchParams.get("game");
@@ -93,8 +179,13 @@ export function KagazLobbyWorkspace() {
     .slice(0, 4);
 
   const parsedGame = gameIdSchema.safeParse(initialGameParam);
+  const initialIsTeacherPreview =
+    parsedGame.success && parsedGame.data === "guessteacher";
   const [selectedGame, setSelectedGame] = useState<GameId>(
-    parsedGame.success ? parsedGame.data : "bingo",
+    parsedGame.success && !initialIsTeacherPreview ? parsedGame.data : "bingo",
+  );
+  const [teacherModalOpen, setTeacherModalOpen] = useState(
+    initialIsTeacherPreview,
   );
   const [displayName, setDisplayName] = useState(savedDisplayName);
   const [joinCode, setJoinCode] = useState(initialRoomParam);
@@ -115,6 +206,21 @@ export function KagazLobbyWorkspace() {
     return () => window.clearTimeout(timer);
   }, [copiedState]);
 
+  useEffect(() => {
+    if (!toastMsg) return;
+    const t = window.setTimeout(() => setToastMsg(null), 4200);
+    return () => window.clearTimeout(t);
+  }, [toastMsg]);
+
+  const prevViewModeRef = useRef<string>("lobby");
+  useEffect(() => {
+    const viewMode = !room || room.status === "lobby" ? "lobby" : "arena";
+    if (prevViewModeRef.current !== viewMode) {
+      prevViewModeRef.current = viewMode;
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [room]);
+
   const handleNameChange = (value: string) => {
     setDisplayName(value);
     persistDisplayName(value);
@@ -123,14 +229,55 @@ export function KagazLobbyWorkspace() {
 
   const handleCreateSubmit = (event?: FormEvent) => {
     event?.preventDefault();
-    playPlayfulChime("pop");
-    createRoom(displayName, selectedGame);
+    playSound("penClick");
+    createRoom(displayName, selectedGame, avatarId, avatarColor, {
+      autoBot: playMode === "offline",
+      botDifficulty,
+    });
+  };
+
+  const handleCardDoubleClick = (game: (typeof GAME_CATALOG)[number]) => {
+    if (game.underConstruction) {
+      playSound("penClick");
+      setTeacherModalOpen(true);
+      return;
+    }
+
+    if (playMode === "offline" && game.id === "justchat") {
+      playSound("miss");
+      setToastMsg(
+        "Switch to Online (Friends) mode in the top bar to open Just Chat with friends!",
+      );
+      return;
+    }
+
+    const fallbackIdx =
+      playerId.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0) %
+      DEFAULT_DOODLE_NAMES.length;
+    const fallbackName = DEFAULT_DOODLE_NAMES[fallbackIdx];
+    const effectiveName = displayName.trim() || fallbackName;
+    if (!displayName.trim()) {
+      handleNameChange(effectiveName);
+    }
+
+    setSelectedGame(game.id);
+    playSound("ding");
+
+    if (playMode === "offline") {
+      createRoom(effectiveName, game.id, avatarId, avatarColor, {
+        autoBot: true,
+        botDifficulty,
+        autoStart: true,
+      });
+    } else {
+      createRoom(effectiveName, game.id, avatarId, avatarColor);
+    }
   };
 
   const handleJoinSubmit = (event: FormEvent) => {
     event.preventDefault();
-    playPlayfulChime("pop");
-    joinRoom(joinCode, displayName);
+    playSound("penClick");
+    joinRoom(joinCode, displayName, avatarId, avatarColor);
   };
 
   const handleCopyCode = async () => {
@@ -138,7 +285,7 @@ export function KagazLobbyWorkspace() {
     try {
       await navigator.clipboard.writeText(room.code);
       setCopiedState("code");
-      playPlayfulChime("ding");
+      playSound("ding");
     } catch {
       setCopiedState("none");
     }
@@ -150,7 +297,7 @@ export function KagazLobbyWorkspace() {
       const inviteUrl = `${window.location.origin}/lobby?room=${room.code}`;
       await navigator.clipboard.writeText(inviteUrl);
       setCopiedState("link");
-      playPlayfulChime("ding");
+      playSound("ding");
     } catch {
       setCopiedState("none");
     }
@@ -172,20 +319,23 @@ export function KagazLobbyWorkspace() {
   const isSoloBotRoom = Boolean(
     room?.bot?.enabled && room.players.filter((p) => !p.isBot).length === 1,
   );
+  const minReq = activeGame.minPlayers;
   const allReady = Boolean(
     room &&
-      room.players.length >= 2 &&
-      (readyCount === room.players.length || isSoloBotRoom),
+      room.players.length >= minReq &&
+      (readyCount === room.players.length ||
+        isSoloBotRoom ||
+        (minReq === 1 && room.players.length === 1)),
   );
 
   return (
-    <div className="kagaz-notebook-grid flex min-h-dvh flex-col overflow-x-clip text-[#1E1E24]">
+    <div className="kagaz-notebook-grid flex min-h-dvh flex-col overflow-x-clip text-[#1E1E24] dark:text-[#F8F9FA]">
       {/* Playful Ink-Bordered Header */}
-      <header className="sticky top-0 z-30 flex min-h-18 w-full flex-wrap items-center justify-between gap-4 border-b-[2.5px] border-[#1E1E24] bg-white/95 px-4 py-2.5 sm:px-8">
+      <header className="sticky top-0 z-30 flex min-h-18 w-full flex-wrap items-center justify-between gap-4 border-b-[2.5px] border-[#1E1E24] bg-white/95 px-4 py-2.5 sm:px-8 dark:border-[#F8F9FA]/25 dark:bg-[#1E2230]/95">
         <div className="flex shrink-0 items-center gap-3">
           <KagazBrandMark className="h-9 w-9" />
           <div className="flex items-center gap-2.5">
-            <span className="font-display text-2xl font-bold tracking-tight text-[#1E1E24]">
+            <span className="font-display text-2xl font-bold tracking-tight text-[#1E1E24] dark:text-[#F8F9FA]">
               Kagaz
             </span>
             <span className="hidden rounded-lg border-2 border-[#1E1E24] bg-[#FFD166] px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-[#1E1E24] uppercase sm:inline-block">
@@ -202,28 +352,86 @@ export function KagazLobbyWorkspace() {
             </div>
           )}
 
-          {/* Live WebSocket Status */}
-          <div
-            className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-[#1E1E24] px-3 py-1.5 text-xs font-extrabold shadow-[2px_2px_0px_#1E1E24] ${
-              connectionState === "connected"
-                ? "bg-[#06D6A0] text-[#1E1E24]"
-                : "bg-[#FFD166] text-[#1E1E24]"
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`h-2 w-2 rounded-full bg-[#1E1E24] ${
-                connectionState === "connected" ? "" : "animate-pulse"
+          {/* Interactive Online (Friends) / Offline (Bot) Global Mode Toggle */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const next = togglePlayMode();
+                setToastMsg(null);
+                if (room && room.status === "lobby" && me?.isHost) {
+                  setBotOpponent(next === "offline", botDifficulty);
+                }
+              }}
+              aria-pressed={playMode === "offline"}
+              title="Click to switch between Friends and Bot mode"
+              className={`nb-btn-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold text-[#1E1E24] ${
+                playMode === "offline" ? "bg-[#FF6B6B]" : "bg-[#06D6A0]"
               }`}
-            />
-            <span>
-              {connectionState === "connected"
-                ? "Live Sync"
-                : connectionState === "reconnecting"
-                  ? "Reconnecting..."
-                  : "Connecting..."}
-            </span>
+            >
+              {playMode === "offline" ? (
+                <BotFaceIcon difficulty={botDifficulty} className="h-4 w-4" />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 animate-pulse rounded-full border border-[#1E1E24] bg-[#10B981]"
+                />
+              )}
+              <span>
+                {playMode === "offline" ? "Offline (Bot)" : "Online (Friends)"}
+              </span>
+            </button>
+
+            {playMode === "offline" && (
+              <div
+                role="group"
+                aria-label="Global bot difficulty"
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#1E1E24] bg-white p-0.5 shadow-[2px_2px_0px_#1E1E24] dark:bg-[#171A26]"
+              >
+                {BOT_TIERS.map((tier) => {
+                  const active = botDifficulty === tier.id;
+                  return (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        playSound("penClick");
+                        setBotDifficulty(tier.id);
+                        if (room && room.status === "lobby" && me?.isHost) {
+                          setBotOpponent(true, tier.id);
+                        }
+                      }}
+                      className={`cursor-pointer rounded-lg px-2 py-1 text-[11px] font-extrabold transition-colors duration-150 ${
+                        active
+                          ? `${tier.bgActive} border border-[#1E1E24] text-[#1E1E24]`
+                          : "text-[#4A4A55] hover:bg-[#FAF8F5] dark:text-[#B8C0D4] dark:hover:bg-[#1E2230]"
+                      }`}
+                    >
+                      {tier.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
+
+          {/* Sun / Moon Theme Toggle Button */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            className="nb-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-[#FFD166] px-3 py-1.5 text-xs font-extrabold text-[#1E1E24]"
+          >
+            {isDark ? (
+              <ThemeSunIcon className="h-4 w-4" />
+            ) : (
+              <ThemeMoonIcon className="h-4 w-4" />
+            )}
+            <span className="hidden sm:inline">
+              {isDark ? "Light" : "Dark"}
+            </span>
+          </button>
 
           <button
             type="button"
@@ -231,7 +439,7 @@ export function KagazLobbyWorkspace() {
             aria-label={
               soundEnabled ? "Mute sound effects" : "Enable sound effects"
             }
-            className="nb-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-[#1E1E24]"
+            className="nb-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-[#1E1E24] dark:bg-[#171A26] dark:text-[#F8F9FA]"
           >
             <SoundToggleIcon enabled={soundEnabled} className="h-4 w-4" />
             <span className="hidden sm:inline">
@@ -260,51 +468,182 @@ export function KagazLobbyWorkspace() {
           </div>
         )}
 
+        {/* Helpful Mode Toast Alert (e.g. Just Chat offline reminder) */}
+        {toastMsg && (
+          <div
+            role="status"
+            className="nb-card animate-kagaz-in mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FFD166] px-5 py-3.5 text-sm font-bold text-[#1E1E24]"
+          >
+            <p>{toastMsg}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {playMode === "offline" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("penClick");
+                    setPlayMode("online");
+                    setToastMsg(null);
+                  }}
+                  className="nb-btn-sm rounded-xl bg-[#06D6A0] px-3 py-1 text-xs font-extrabold text-[#1E1E24]"
+                >
+                  Switch to Online
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setToastMsg(null)}
+                className="nb-btn-sm rounded-xl bg-white px-3 py-1 text-xs font-extrabold text-[#1E1E24]"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         {!room ? (
-          /* ================= DASHBOARD: CREATE / JOIN + 4 GAMES ================= */
+          /* ================= DASHBOARD: CREATE / JOIN + 7 GAMES ================= */
           <div className="space-y-8">
             <section
               aria-label="Create or join a game room"
-              className="nb-card-lg animate-kagaz-in rounded-3xl bg-white p-6 sm:p-8"
+              className="nb-card-lg animate-kagaz-in rounded-3xl p-6 sm:p-8"
             >
-              <div className="flex flex-wrap items-end justify-between gap-4 border-b-[2.5px] border-[#1E1E24] pb-5">
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b-[2.5px] border-[#1E1E24] pb-5 dark:border-[#F8F9FA]/25">
                 <div>
                   <span className="inline-block rounded-lg border-2 border-[#1E1E24] bg-[#118AB2] px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-white uppercase">
                     Multiplayer Lobby
                   </span>
-                  <h1 className="font-display mt-2 text-2xl font-bold tracking-tight text-[#1E1E24] sm:text-3xl">
+                  <h1 className="font-display mt-2 text-2xl font-bold tracking-tight text-[#1E1E24] sm:text-3xl dark:text-[#F8F9FA]">
                     Pick a paper game, or enter a room code
                   </h1>
                 </div>
 
-                {/* Display Name Field */}
-                <div className="w-full sm:w-64">
+                {/* Display Name & Quick Doodle Avatar Picker */}
+                <div className="w-full sm:w-auto sm:min-w-[300px]">
                   <label
                     htmlFor="kagaz-display-name"
-                    className="block text-xs font-extrabold tracking-wide text-[#1E1E24] uppercase"
+                    className="block text-xs font-extrabold tracking-wide text-[#1E1E24] uppercase dark:text-[#F8F9FA]"
                   >
-                    Display Name
+                    Avatar &amp; Display Name
                   </label>
-                  <input
-                    id="kagaz-display-name"
-                    type="text"
-                    maxLength={24}
-                    value={displayName}
-                    onChange={(e) => handleNameChange(e.target.value)}
-                    placeholder="e.g. Rachit"
-                    className="nb-input mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm font-bold placeholder:text-[#7A7A86]"
-                  />
+                  <div className="mt-1.5 flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("penClick");
+                        setAvatarPickerOpen((prev) => !prev);
+                      }}
+                      aria-expanded={avatarPickerOpen}
+                      aria-label="Pick doodle avatar and ink color"
+                      title="Click to choose your doodle avatar and ink border color"
+                      className="nb-btn-sm relative inline-flex shrink-0 items-center justify-center rounded-xl bg-white p-1.5 dark:bg-[#11131B]"
+                    >
+                      <PlayerAvatarBadge
+                        seed={playerId}
+                        avatarId={avatarId}
+                        avatarColor={avatarColor}
+                        className="h-9 w-9"
+                      />
+                    </button>
+                    <input
+                      id="kagaz-display-name"
+                      type="text"
+                      maxLength={24}
+                      value={displayName}
+                      onChange={(e) => handleNameChange(e.target.value)}
+                      placeholder="e.g. Rachit"
+                      className="nb-input w-full rounded-xl px-3.5 py-2.5 text-sm font-bold placeholder:text-[#7A7A86] dark:placeholder:text-[#94A3B8]"
+                    />
+                  </div>
                 </div>
               </div>
+
+              {/* Inline Doodle Avatar (8) & Ink Border Color (5) Picker */}
+              {avatarPickerOpen && (
+                <div
+                  aria-label="Quick doodle avatar picker"
+                  className="nb-panel animate-kagaz-drawer mt-4 rounded-2xl p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold tracking-wide text-[#1E1E24] uppercase dark:text-[#F8F9FA]">
+                      Pick Your Doodle Buddy ({DOODLE_AVATAR_NAMES[avatarId]})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAvatarPickerOpen(false)}
+                      className="nb-btn-sm rounded-lg bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#1E1E24] dark:bg-[#171A26] dark:text-[#F8F9FA]"
+                    >
+                      Done
+                    </button>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {Array.from({ length: AVATAR_COUNT }, (_, idx) => {
+                      const active = avatarId === idx;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            playSound("penClick");
+                            setAvatar(idx, avatarColor);
+                          }}
+                          aria-pressed={active}
+                          aria-label={`Select ${DOODLE_AVATAR_NAMES[idx]} avatar`}
+                          className={`nb-tile rounded-xl border-2 border-[#1E1E24] p-1 ${
+                            active
+                              ? "bg-[#FFD166] shadow-[3px_3px_0px_#1E1E24]"
+                              : "bg-white dark:bg-[#171A26]"
+                          }`}
+                        >
+                          <PlayerAvatarBadge
+                            seed={playerId}
+                            avatarId={idx}
+                            avatarColor={avatarColor}
+                            className="h-9 w-9"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t-2 border-dashed border-[#1E1E24]/20 pt-3 dark:border-[#F8F9FA]/20">
+                    <span className="text-[11px] font-extrabold tracking-wide text-[#4A4A55] uppercase dark:text-[#B8C0D4]">
+                      Ink Border:
+                    </span>
+                    {AVATAR_INK_COLORS.map((swatch, cIdx) => {
+                      const active = avatarColor === cIdx;
+                      return (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          onClick={() => {
+                            playSound("penClick");
+                            setAvatar(avatarId, cIdx);
+                          }}
+                          aria-pressed={active}
+                          aria-label={`Select ${swatch.label}`}
+                          title={swatch.label}
+                          className={`nb-tile h-7 w-7 rounded-full border-[2.5px] border-[#1E1E24] ${
+                            active
+                              ? "scale-110 ring-2 ring-[#FFD166] ring-offset-2"
+                              : ""
+                          }`}
+                          style={{ backgroundColor: swatch.hex }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="mt-6 grid gap-5 md:grid-cols-2">
                 {/* Create Room Card */}
                 <form
                   onSubmit={handleCreateSubmit}
-                  className="nb-panel flex flex-col justify-between rounded-2xl bg-[#FFFDF7] p-5"
+                  className="nb-panel flex flex-col justify-between rounded-2xl p-5"
                 >
                   <div>
-                    <p className="text-xs font-extrabold tracking-wide text-[#4A4A55] uppercase">
+                    <p className="text-xs font-extrabold tracking-wide text-[#4A4A55] uppercase dark:text-[#B8C0D4]">
                       Create New Room
                     </p>
                     <div className="mt-3 flex items-center gap-3.5">
@@ -315,10 +654,10 @@ export function KagazLobbyWorkspace() {
                         />
                       </div>
                       <div>
-                        <p className="font-display text-lg font-bold text-[#1E1E24]">
+                        <p className="font-display text-lg font-bold text-[#1E1E24] dark:text-[#F8F9FA]">
                           {activeGame.title}
                         </p>
-                        <p className="text-xs font-bold text-[#4A4A55]">
+                        <p className="text-xs font-bold text-[#4A4A55] dark:text-[#B8C0D4]">
                           {activeGame.meta}
                         </p>
                       </div>
@@ -338,14 +677,14 @@ export function KagazLobbyWorkspace() {
                 {/* Join Room Card */}
                 <form
                   onSubmit={handleJoinSubmit}
-                  className="nb-panel flex flex-col justify-between rounded-2xl bg-[#FFFDF7] p-5"
+                  className="nb-panel flex flex-col justify-between rounded-2xl p-5"
                 >
                   <div>
                     <label
                       htmlFor="kagaz-join-code"
-                      className="block text-xs font-extrabold tracking-wide text-[#4A4A55] uppercase"
+                      className="block font-display text-xs font-bold tracking-[0.14em] text-[#1E1E24] uppercase dark:text-[#F8F9FA]"
                     >
-                      Join with 4-Letter Code
+                      4-LETTER CODE
                     </label>
                     <input
                       id="kagaz-join-code"
@@ -358,8 +697,8 @@ export function KagazLobbyWorkspace() {
                         );
                         if (error) clearError();
                       }}
-                      placeholder="ABCD"
-                      className="nb-input font-display mt-3 w-full rounded-xl px-4 py-2 text-xl font-bold tracking-[0.35em] uppercase placeholder:tracking-[0.25em] placeholder:text-[#9A9AA6]"
+                      placeholder="Enter room code..."
+                      className="mt-2.5 w-full rounded-xl border-[2.5px] border-[#1E1E24] bg-[#FFFFFF] px-4 py-3 font-mono text-lg font-extrabold tracking-[0.26em] text-[#1E1E24] uppercase caret-[#D94E2A] shadow-[3px_3px_0px_#1E1E24] transition placeholder:text-sm placeholder:font-bold placeholder:tracking-normal placeholder:normal-case placeholder:text-[#64748B] focus:ring-4 focus:ring-[#118AB2]/30 focus:outline-none dark:border-[#94A3B8] dark:bg-[#11131B] dark:text-[#F8F9FA] dark:caret-[#FFD166] dark:shadow-[3px_3px_0px_#090A0F] dark:placeholder:text-[#94A3B8] dark:focus:border-[#06D6A0] dark:focus:ring-[#06D6A0]/35"
                     />
                   </div>
 
@@ -374,11 +713,11 @@ export function KagazLobbyWorkspace() {
               </div>
             </section>
 
-            {/* 4-Game Spotlight Dashboard */}
+            {/* All Spotlight Game Cards */}
             <section aria-label="Game catalog">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-xl font-bold text-[#1E1E24]">
-                  Select Game for New Room
+                <h2 className="font-display text-xl font-bold text-[#1E1E24] dark:text-[#F8F9FA]">
+                  Select Mode for New Room ({GAME_CATALOG.length})
                 </h2>
                 <span className="rounded-lg border-2 border-[#1E1E24] bg-[#FFD166] px-3 py-1 text-xs font-extrabold text-[#1E1E24]">
                   Active pick: {activeGame.title}
@@ -386,23 +725,42 @@ export function KagazLobbyWorkspace() {
               </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {GAME_CATALOG.map((game) => (
-                  <SpotlightCard
-                    key={game.id}
-                    title={game.title}
-                    subtitle={game.tagline}
-                    meta={game.meta}
-                    accent={game.accent}
-                    selected={selectedGame === game.id}
-                    mascot={
-                      <GameArtwork gameId={game.id} className="h-18 w-18" />
-                    }
-                    onClick={() => {
-                      playPlayfulChime("pop");
-                      setSelectedGame(game.id);
-                    }}
-                  />
-                ))}
+                {GAME_CATALOG.map((game, idx) => {
+                  const actionHint = game.underConstruction
+                    ? "Preview coming soon"
+                    : playMode === "offline" && game.id === "justchat"
+                      ? "Switch to Online to chat"
+                      : playMode === "offline"
+                        ? "Double-click to play vs Bot"
+                        : "Double-click to create room";
+
+                  return (
+                    <SpotlightCard
+                      key={game.id}
+                      title={game.title}
+                      subtitle={game.tagline}
+                      meta={game.meta}
+                      accent={game.accent}
+                      staggerIndex={idx}
+                      selected={selectedGame === game.id}
+                      dimmed={selectedGame !== game.id && !game.underConstruction}
+                      underConstruction={Boolean(game.underConstruction)}
+                      actionHint={actionHint}
+                      mascot={
+                        <GameArtwork gameId={game.id} className="h-18 w-18" />
+                      }
+                      onClick={() => {
+                        playSound("penClick");
+                        if (game.underConstruction) {
+                          setTeacherModalOpen(true);
+                        } else {
+                          setSelectedGame(game.id);
+                        }
+                      }}
+                      onDoubleClick={() => handleCardDoubleClick(game)}
+                    />
+                  );
+                })}
               </div>
             </section>
           </div>
@@ -459,6 +817,113 @@ export function KagazLobbyWorkspace() {
             playerId={playerId}
             onDrawEdge={dotsDrawEdge}
             onPlayAgain={dotsPlayAgain}
+            onBackToLobby={returnToLobby}
+            onLeaveRoom={leaveRoom}
+          />
+        ) : room.status === "wordbomb_playing" ||
+          room.status === "wordbomb_finished" ? (
+          <WordBombArena
+            room={room}
+            playerId={playerId}
+            onSubmitWord={wordbombSubmit}
+            onPlayAgain={wordbombPlayAgain}
+            onBackToLobby={returnToLobby}
+            onLeaveRoom={leaveRoom}
+          />
+        ) : room.status === "uttt_playing" ||
+          room.status === "uttt_finished" ? (
+          <UltimateTttArena
+            room={room}
+            playerId={playerId}
+            onPlayMove={utttPlayMove}
+            onPlayAgain={utttPlayAgain}
+            onBackToLobby={returnToLobby}
+            onLeaveRoom={leaveRoom}
+          />
+        ) : room.status === "battleship_setup" ||
+          room.status === "battleship_playing" ||
+          room.status === "battleship_finished" ? (
+          <BattleshipArena
+            room={room}
+            playerId={playerId}
+            onSetFleet={battleshipSetFleet}
+            onToggleReady={toggleReady}
+            onFireShot={battleshipFire}
+            onPlayAgain={battleshipPlayAgain}
+            onBackToLobby={returnToLobby}
+            onLeaveRoom={leaveRoom}
+          />
+        ) : room.status === "justchat_active" ? (
+          <JustChatArena
+            room={room}
+            playerId={playerId}
+            onSendMessage={justchatSend}
+            onReactMessage={justchatReact}
+            onTypingChange={justchatTyping}
+            onBackToLobby={returnToLobby}
+            onLeaveRoom={leaveRoom}
+          />
+        ) : room.status === "wordle_playing" ||
+          room.status === "wordle_finished" ? (
+          <WordleArena
+            room={room}
+            playerId={playerId}
+            onSubmitGuess={wordleGuess}
+            onUseHint={wordleHint}
+            onPlayAgain={wordlePlayAgain}
+            onBackToLobby={returnToLobby}
+            onLeaveRoom={leaveRoom}
+          />
+        ) : room.status === "truthdare_active" ? (
+          <TruthDareArena
+            room={room}
+            playerId={playerId}
+            onSetVibe={truthdareSetVibe}
+            onSetParticipants={truthdareSetParticipants}
+            onSpin={truthdareSpin}
+            onPickCard={truthdarePickCard}
+            onAddCustom={truthdareAddCustom}
+            onNextTurn={truthdareNextTurn}
+            onBackToLobby={returnToLobby}
+            onLeaveRoom={leaveRoom}
+          />
+        ) : room.status === "contact_playing" ||
+          room.status === "contact_finished" ? (
+          <ContactGameArena
+            room={room}
+            playerId={playerId}
+            onSetWord={contactSetWord}
+            onSubmitClue={contactSubmitClue}
+            onTriggerContact={contactTrigger}
+            onWordmasterGuess={contactWordmasterGuess}
+            onCrackSecret={contactCrackSecret}
+            onSurrender={contactSurrender}
+            onPlayAgain={contactPlayAgain}
+            onBackToLobby={returnToLobby}
+            onLeaveRoom={leaveRoom}
+          />
+        ) : room.status === "uno_playing" || room.status === "uno_finished" ? (
+          <UnoGameArena
+            room={room}
+            playerId={playerId}
+            onPlayCard={unoPlayCard}
+            onDrawCard={unoDrawCard}
+            onCallUno={unoCallUno}
+            onCatchPlayer={unoCatch}
+            onPlayAgain={unoPlayAgain}
+            onBackToLobby={returnToLobby}
+            onLeaveRoom={leaveRoom}
+          />
+        ) : room.status === "chess_playing" ||
+          room.status === "chess_finished" ? (
+          <ChessGameArena
+            room={room}
+            playerId={playerId}
+            onMove={chessMove}
+            onOfferDraw={chessOfferDraw}
+            onRespondDraw={chessRespondDraw}
+            onResign={chessResign}
+            onPlayAgain={chessPlayAgain}
             onBackToLobby={returnToLobby}
             onLeaveRoom={leaveRoom}
           />
@@ -525,7 +990,7 @@ export function KagazLobbyWorkspace() {
           /* ================= ACTIVE ROOM WAITING LOBBY ================= */
           <div className="space-y-6">
             {/* Room Code & Invite Strip */}
-            <section className="nb-card-lg animate-kagaz-in rounded-3xl bg-white p-6">
+            <section className="nb-card-lg animate-kagaz-in rounded-3xl p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                   <div className="rounded-2xl border-2 border-[#1E1E24] bg-[#FFD166] p-2">
@@ -533,7 +998,7 @@ export function KagazLobbyWorkspace() {
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-extrabold tracking-wide text-[#4A4A55] uppercase">
+                      <span className="text-xs font-extrabold tracking-wide text-[#4A4A55] uppercase dark:text-[#B8C0D4]">
                         Room Code
                       </span>
                       <span className="rounded-lg border-2 border-[#1E1E24] bg-[#06D6A0] px-2 py-0.5 text-[11px] font-extrabold text-[#1E1E24]">
@@ -541,7 +1006,7 @@ export function KagazLobbyWorkspace() {
                       </span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-baseline gap-3">
-                      <h1 className="font-display text-3xl font-bold tracking-[0.18em] text-[#1E1E24] sm:text-4xl">
+                      <h1 className="font-display text-3xl font-bold tracking-[0.18em] text-[#1E1E24] sm:text-4xl dark:text-[#F8F9FA]">
                         {room.code}
                       </h1>
                       <span className="rounded-lg border-2 border-[#1E1E24] bg-[#118AB2] px-2.5 py-0.5 text-xs font-extrabold text-white">
@@ -557,7 +1022,7 @@ export function KagazLobbyWorkspace() {
                       type="button"
                       aria-pressed={Boolean(room.bot?.enabled)}
                       onClick={() => {
-                        playPlayfulChime("pop");
+                        playSound("penClick");
                         setBotOpponent(
                           !room.bot?.enabled,
                           room.bot?.difficulty ?? "medium",
@@ -592,7 +1057,7 @@ export function KagazLobbyWorkspace() {
                   <button
                     type="button"
                     onClick={handleCopyInviteLink}
-                    className="nb-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#1E1E24]"
+                    className="nb-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#1E1E24] dark:bg-[#171A26] dark:text-[#F8F9FA]"
                   >
                     <RoomCopyIcon
                       copied={copiedState === "link"}
@@ -616,12 +1081,12 @@ export function KagazLobbyWorkspace() {
 
               {/* Bot Difficulty Selector Pills */}
               {room.bot?.enabled && (
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t-[2.5px] border-[#1E1E24] pt-4">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t-[2.5px] border-[#1E1E24] pt-4 dark:border-[#F8F9FA]/25">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-extrabold tracking-wide text-[#4A4A55] uppercase">
+                    <span className="text-xs font-extrabold tracking-wide text-[#4A4A55] uppercase dark:text-[#B8C0D4]">
                       Bot Difficulty:
                     </span>
-                    <span className="text-xs font-extrabold text-[#1E1E24]">
+                    <span className="text-xs font-extrabold text-[#1E1E24] dark:text-[#F8F9FA]">
                       {room.bot.name}
                     </span>
                   </div>
@@ -640,11 +1105,13 @@ export function KagazLobbyWorkspace() {
                           aria-pressed={active}
                           disabled={!me?.isHost}
                           onClick={() => {
-                            playPlayfulChime("pop");
+                            playSound("penClick");
                             setBotOpponent(true, tier.id);
                           }}
-                          className={`nb-btn-sm inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-extrabold text-[#1E1E24] ${
-                            active ? tier.bgActive : "bg-white"
+                          className={`nb-btn-sm inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-extrabold ${
+                            active
+                              ? `${tier.bgActive} text-[#1E1E24]`
+                              : "bg-white text-[#1E1E24] dark:bg-[#171A26] dark:text-[#F8F9FA]"
                           }`}
                         >
                           <BotFaceIcon
@@ -660,6 +1127,87 @@ export function KagazLobbyWorkspace() {
                   </div>
                 </div>
               )}
+
+              {/* UNO Bot Count Selector (1 to 3 Opponents) */}
+              {room.gameId === "uno" && room.bot?.enabled && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-[#1E1E24]/25 pt-4 dark:border-[#F8F9FA]/20">
+                  <span className="text-xs font-extrabold tracking-wide text-[#4A4A55] uppercase dark:text-[#B8C0D4]">
+                    UNO Bot Opponents:
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="UNO bot count"
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    {([1, 2, 3] as const).map((cnt) => {
+                      const active = (room.unoBotCount ?? 1) === cnt;
+                      const humanCount = room.players.filter(
+                        (p) => !p.isBot,
+                      ).length;
+                      const capped = humanCount + cnt > 4;
+                      return (
+                        <button
+                          key={cnt}
+                          type="button"
+                          aria-pressed={active}
+                          disabled={!me?.isHost || capped}
+                          onClick={() => {
+                            playSound("penClick");
+                            setUnoBotCount(cnt);
+                          }}
+                          className={`nb-btn-sm rounded-xl px-3.5 py-1.5 text-xs font-extrabold disabled:opacity-45 ${
+                            active
+                              ? "bg-[#FFD166] text-[#1E1E24]"
+                              : "bg-white text-[#1E1E24] dark:bg-[#171A26] dark:text-[#F8F9FA]"
+                          }`}
+                        >
+                          {cnt} {cnt === 1 ? "Bot" : "Bots"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Chess Clock Pre-Match Time Control Selector */}
+              {room.gameId === "chess" && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-[#1E1E24]/25 pt-4 dark:border-[#F8F9FA]/20">
+                  <span className="text-xs font-extrabold tracking-wide text-[#4A4A55] uppercase dark:text-[#B8C0D4]">
+                    Chess Time Control:
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Chess time control"
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    {CHESS_CLOCK_PRESETS.map((preset) => {
+                      const active =
+                        (room.chessTimeControl ?? "blitz") === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={active}
+                          disabled={!me?.isHost}
+                          onClick={() => {
+                            playSound("penClick");
+                            setChessTimeControl(preset.id);
+                          }}
+                          className={`nb-btn-sm rounded-xl px-3.5 py-1.5 text-xs font-extrabold disabled:opacity-60 ${
+                            active
+                              ? "bg-[#06D6A0] text-[#1E1E24]"
+                              : "bg-white text-[#1E1E24] dark:bg-[#171A26] dark:text-[#F8F9FA]"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              {/* Session Score Leaderboard & Paper Crown */}
+              <SessionLeaderboardStrip room={room} playerId={playerId} />
             </section>
 
             {/* Two-Column Room Body: Player Roster + Game Switcher */}
@@ -667,14 +1215,14 @@ export function KagazLobbyWorkspace() {
               {/* Connected Players Roster */}
               <section
                 aria-label="Players in room"
-                className="nb-card animate-kagaz-in flex flex-col justify-between rounded-3xl bg-white p-6 lg:col-span-5"
+                className="nb-card animate-kagaz-in flex flex-col justify-between rounded-3xl p-6 lg:col-span-5"
               >
                 <div>
-                  <div className="flex items-center justify-between border-b-[2.5px] border-[#1E1E24] pb-3">
-                    <h2 className="font-display text-lg font-bold text-[#1E1E24]">
+                  <div className="flex items-center justify-between border-b-[2.5px] border-[#1E1E24] pb-3 dark:border-[#F8F9FA]/25">
+                    <h2 className="font-display text-lg font-bold text-[#1E1E24] dark:text-[#F8F9FA]">
                       Players ({room.players.length}/{activeGame.maxPlayers})
                     </h2>
-                    <span className="text-xs font-bold text-[#4A4A55]">
+                    <span className="text-xs font-bold text-[#4A4A55] dark:text-[#B8C0D4]">
                       Min {activeGame.minPlayers} to start
                     </span>
                   </div>
@@ -682,10 +1230,11 @@ export function KagazLobbyWorkspace() {
                   <ul className="mt-4 space-y-2.5">
                     {room.players.map((player) => {
                       const isMe = player.playerId === playerId;
+                      const isCrownHolder = room.sessionLeaderId === player.playerId;
                       return (
                         <li
                           key={player.playerId}
-                          className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#1E1E24] bg-[#FAF8F5] px-3.5 py-2.5"
+                          className="nb-panel flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             {player.isBot && room.bot ? (
@@ -693,13 +1242,45 @@ export function KagazLobbyWorkspace() {
                                 difficulty={room.bot.difficulty}
                                 className="h-7 w-7 shrink-0"
                               />
+                            ) : isMe ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextId = (avatarId + 1) % AVATAR_COUNT;
+                                  cycleAvatar();
+                                  updateProfile({
+                                    avatarId: nextId,
+                                    avatarColor,
+                                  });
+                                }}
+                                title="Click to cycle your doodle avatar"
+                                aria-label="Cycle your doodle avatar"
+                                className="nb-tile shrink-0 rounded-lg"
+                              >
+                                <PlayerAvatarBadge
+                                  seed={player.playerId}
+                                  avatarId={avatarId}
+                                  avatarColor={avatarColor}
+                                  className="h-7 w-7"
+                                />
+                              </button>
                             ) : (
                               <PlayerAvatarBadge
                                 seed={player.playerId}
+                                avatarId={player.avatarId}
+                                avatarColor={player.avatarColor}
                                 className="h-7 w-7 shrink-0"
                               />
                             )}
-                            <span className="truncate text-sm font-extrabold text-[#1E1E24]">
+                            {isCrownHolder && (
+                              <span
+                                title="Room Paper Crown Leader"
+                                className="animate-kagaz-crown shrink-0"
+                              >
+                                <PaperCrownIcon className="h-4 w-4" />
+                              </span>
+                            )}
+                            <span className="truncate text-sm font-extrabold text-[#1E1E24] dark:text-[#F8F9FA]">
                               {player.displayName}
                             </span>
                             {isMe && (
@@ -742,7 +1323,7 @@ export function KagazLobbyWorkspace() {
                   <button
                     type="button"
                     onClick={() => {
-                      playPlayfulChime("pop");
+                      playSound("penClick");
                       toggleReady();
                     }}
                     className={`nb-btn inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-extrabold text-[#1E1E24] ${
@@ -760,7 +1341,7 @@ export function KagazLobbyWorkspace() {
                       <button
                         type="button"
                         onClick={() => {
-                          playPlayfulChime("ding");
+                          playSound("ding");
                           enterBingoSetup();
                         }}
                         disabled={room.players.length < 2}
@@ -774,7 +1355,7 @@ export function KagazLobbyWorkspace() {
                       <button
                         type="button"
                         onClick={() => {
-                          playPlayfulChime("ding");
+                          playSound("ding");
                           startMatch();
                         }}
                         disabled={!allReady}
@@ -782,7 +1363,7 @@ export function KagazLobbyWorkspace() {
                       >
                         {allReady
                           ? `Launch ${activeGame.title} ->`
-                          : room.players.length < 2
+                          : room.players.length < minReq
                             ? "Waiting for 1 more player..."
                             : "Waiting for all players to ready up..."}
                       </button>
@@ -791,11 +1372,11 @@ export function KagazLobbyWorkspace() {
                     <p className="text-center text-xs font-bold text-[#4A4A55]">
                       {room.gameId === "bingo"
                         ? "Host can start 5x5 Bingo setup once 2 or more players join."
-                        : "Host can launch once 2 or more players are ready."}
+                        : "Host can launch once players are ready."}
                     </p>
                   )}
                 </div>
-              </section>
+            </section>
 
               {/* Host Game Picker / Room Game Cards */}
               <section
@@ -803,48 +1384,58 @@ export function KagazLobbyWorkspace() {
                 className="space-y-3 lg:col-span-7"
               >
                 <div className="flex items-center justify-between">
-                  <h2 className="font-display text-lg font-bold text-[#1E1E24]">
+                  <h2 className="font-display text-lg font-bold text-[#1E1E24] dark:text-[#F8F9FA]">
                     {me?.isHost
                       ? "Switch Game (Host Control)"
                       : "Selected Room Game"}
                   </h2>
                   {!me?.isHost && (
-                    <span className="rounded-lg border-2 border-[#1E1E24] bg-white px-2.5 py-0.5 text-xs font-extrabold text-[#4A4A55]">
+                    <span className="rounded-lg border-2 border-[#1E1E24] bg-white px-2.5 py-0.5 text-xs font-extrabold text-[#4A4A55] dark:bg-[#171A26] dark:text-[#B8C0D4]">
                       Synced by host
                     </span>
                   )}
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {GAME_CATALOG.map((game) => (
+                  {GAME_CATALOG.map((game, idx) => (
                     <SpotlightCard
                       key={game.id}
                       title={game.title}
                       subtitle={game.subtitle}
                       meta={game.meta}
                       accent={game.accent}
+                      staggerIndex={idx}
                       selected={room.gameId === game.id}
+                      dimmed={room.gameId !== game.id && !game.underConstruction}
+                      underConstruction={Boolean(game.underConstruction)}
                       mascot={
                         <GameArtwork gameId={game.id} className="h-16 w-16" />
                       }
                       onClick={() => {
-                        if (me?.isHost) {
-                          playPlayfulChime("pop");
+                        if (game.underConstruction) {
+                          setTeacherModalOpen(true);
+                        } else if (me?.isHost) {
+                          playSound("penClick");
                           selectGame(game.id);
                         }
                       }}
                     />
                   ))}
                 </div>
-              </section>
+            </section>
             </div>
           </div>
         )}
       </main>
 
+      <TeacherPreviewModal
+        open={teacherModalOpen}
+        onClose={() => setTeacherModalOpen(false)}
+      />
+
       {/* Tabletop Footer with Onboarding Reset */}
-      <footer className="mt-auto border-t-[2.5px] border-[#1E1E24] bg-white/95">
-        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs font-bold text-[#4A4A55] sm:px-8">
+      <footer className="mt-auto border-t-[2.5px] border-[#1E1E24] bg-white/95 dark:border-[#F8F9FA]/25 dark:bg-[#1E2230]/95">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs font-bold text-[#4A4A55] sm:px-8 dark:text-[#B8C0D4]">
           <div className="flex flex-wrap items-center gap-3">
             <span>Kagaz Multiplayer Party Hub</span>
             <span aria-hidden="true">|</span>

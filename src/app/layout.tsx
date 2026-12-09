@@ -18,8 +18,19 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Kagaz: Tabletop Paper Party Games",
   description:
-    "Playful multiplayer pen-and-paper mini-game hub for 5x5 Bingo, Name Place Animal Thing, Scribble, and Dots & Boxes.",
+    "Playful multiplayer pen-and-paper mini-game hub for 5x5 Bingo, Name Place Animal Thing, Scribble, Dots & Boxes, Word Bomb, Ultimate Tic-Tac-Toe, and Grid Battleship.",
 };
+
+const THEME_INIT_SCRIPT = `
+(function() {
+  try {
+    var saved = localStorage.getItem("kagaz:theme");
+    if (saved === "dark") {
+      document.documentElement.classList.add("dark");
+    }
+  } catch (e) {}
+})();
+`;
 
 export default function RootLayout({
   children,
@@ -27,9 +38,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${fredokaDisplay.variable} ${plusJakartaSans.variable} h-full antialiased`}
     >
-      <body className="min-h-dvh flex flex-col overflow-x-clip bg-[#FAF8F5] text-[#1E1E24] font-sans selection:bg-[#FFD166] selection:text-[#1E1E24]">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-dvh flex flex-col overflow-x-clip bg-[#FAF8F5] text-[#1E1E24] font-sans selection:bg-[#FFD166] selection:text-[#1E1E24] dark:bg-[#14161F] dark:text-[#F8F9FA] dark:selection:bg-[#FFD166] dark:selection:text-[#1E1E24]">
         {children}
       </body>
     </html>

@@ -1,7 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BotStatusBanner } from "@/components/BotStatusBanner";
+import {
+  GameRulesDrawer,
+  HowToPlayButton,
+  SessionLeaderboardStrip,
+} from "@/components/GameRulesDrawer";
 import {
   BackArrowIcon,
   BingoCardIllustration,
@@ -10,13 +15,14 @@ import {
   PlayerAvatarBadge,
   TrophyDoodleIcon,
 } from "@/components/KagazIllustrations";
-import { playPlayfulChime } from "@/hooks/useKagazPreferences";
 import {
   analyzeCompletedLines,
   BINGO_LETTERS,
   generateRandomBingoBoard,
+  getBingoLineCoords,
   getRemainingNumbers,
 } from "@/lib/bingo";
+import { playSound } from "@/lib/soundEngine";
 import type { RoomSnapshot } from "@/types/kagaz";
 
 interface BingoGameArenaProps {
@@ -31,9 +37,8 @@ interface BingoGameArenaProps {
 }
 
 /**
- * Interactive 5x5 Multiplayer Bingo Arena in Neo-Brutalist tabletop style:
- * Setup Phase (manual 1 to 25 click placement, Randomize Grid, Ready),
- * Turn-Based Calling & Cross-Offs, B-I-N-G-O 1 to 5 lighting, and Victory Modal.
+ * Interactive 5x5 Multiplayer Bingo Arena with highlighter line overlays,
+ * multi-line combo callouts, and procedural marker sound effects.
  */
 export function BingoGameArena({
   room,
@@ -57,6 +62,8 @@ export function BingoGameArena({
   const calledSet = useMemo(() => new Set(calledNumbers), [calledNumbers]);
   const lastCalled = bingo?.lastCalled ?? null;
 
+  const [rulesOpen, setRulesOpen] = useState(false);
+
   const remainingNumbers = useMemo(
     () => getRemainingNumbers(myBoard),
     [myBoard],
@@ -77,10 +84,63 @@ export function BingoGameArena({
     room.players.find((p) => p.playerId === bingo?.currentTurnPlayerId) ??
     null;
 
-  const { completedLineCount, completedCellSet } = useMemo(
-    () => analyzeCompletedLines(myBoard, calledNumbers),
-    [myBoard, calledNumbers],
-  );
+  const { completedLineCount, completedLineIndices, completedCellSet } =
+    useMemo(
+      () => analyzeCompletedLines(myBoard, calledNumbers),
+      [myBoard, calledNumbers],
+    );
+
+  // Track newly completed lines to play audio & trigger multi-line combo callout
+  const [comboBanner, setComboBanner] = useState<string | null>(null);
+  const prevLinesRef = useRef(0);
+  const prevCallsRef = useRef(0);
+
+  useEffect(() => {
+    if (isSetup) {
+      prevLinesRef.current = 0;
+      prevCallsRef.current = 0;
+      queueMicrotask(() => setComboBanner(null));
+      return;
+    }
+
+    if (calledNumbers.length > prevCallsRef.current) {
+      prevCallsRef.current = calledNumbers.length;
+      playSound("bingoCross");
+    }
+
+    const deltaLines = completedLineCount - prevLinesRef.current;
+    if (deltaLines > 0) {
+      prevLinesRef.current = completedLineCount;
+      if (deltaLines >= 2) {
+        playSound("bingoDouble");
+        queueMicrotask(() =>
+          setComboBanner(
+            deltaLines === 2
+              ? "DOUBLE LINE COMBO! (+2 Lines)"
+              : `MEGA ${deltaLines}x LINE COMBO!`,
+          ),
+        );
+      } else {
+        playSound("bingoLine");
+      }
+    }
+  }, [isSetup, calledNumbers.length, completedLineCount]);
+
+  useEffect(() => {
+    if (!comboBanner) return;
+    const timer = window.setTimeout(() => setComboBanner(null), 2800);
+    return () => window.clearTimeout(timer);
+  }, [comboBanner]);
+
+  const wonEffectPlayedRef = useRef(false);
+  useEffect(() => {
+    if (isFinished && !wonEffectPlayedRef.current) {
+      wonEffectPlayedRef.current = true;
+      playSound("victoryChord");
+    } else if (!isFinished) {
+      wonEffectPlayedRef.current = false;
+    }
+  }, [isFinished]);
 
   const placedCount = 25 - remainingNumbers.length;
   const isBoardComplete = placedCount === 25;
@@ -94,7 +154,7 @@ export function BingoGameArena({
 
   const handleSetupCellClick = (cellIdx: number) => {
     if (!isSetup || me?.isReady) return;
-    playPlayfulChime("pop");
+    playSound("penClick");
     const currentValue = myBoard[cellIdx];
     const nextBoard = [...myBoard];
 
@@ -113,22 +173,22 @@ export function BingoGameArena({
 
   const handleRandomize = () => {
     if (!isSetup || me?.isReady) return;
-    playPlayfulChime("ding");
+    playSound("ding");
     setManualPick(null);
     onSetBoard(generateRandomBingoBoard());
   };
 
   const handleClearBoard = () => {
     if (!isSetup || me?.isReady) return;
-    playPlayfulChime("pop");
+    playSound("penClick");
     setManualPick(null);
     onSetBoard(Array.from({ length: 25 }, () => null));
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Top Room & Status Strip */}
-      <section className="nb-card animate-kagaz-in rounded-2xl bg-white p-4 sm:px-6 sm:py-4">
+      <section className="nb-card animate-kagaz-in rounded-2xl p-4 sm:px-6 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
             <div className="rounded-xl border-2 border-[#1E1E24] bg-[#FF6B6B]/20 p-1">
@@ -136,13 +196,13 @@ export function BingoGameArena({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-xl font-bold tracking-tight text-[#1E1E24]">
+                <h1 className="font-display text-xl font-bold tracking-tight text-[#1E1E24] dark:text-[#F8F9FA]">
                   5x5 Bingo
                 </h1>
                 <span className="rounded-lg border-2 border-[#1E1E24] bg-[#FFD166] px-2.5 py-0.5 text-xs font-extrabold text-[#1E1E24]">
                   Room {room.code}
                 </span>
-                <span className="text-xs font-bold text-[#4A4A55]">
+                <span className="text-xs font-bold text-[#4A4A55] dark:text-[#B8C0D4]">
                   {isSetup
                     ? `Setup Phase: ${readyPlayersCount}/${room.players.length} Ready`
                     : isPlaying
@@ -154,37 +214,55 @@ export function BingoGameArena({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <HowToPlayButton
+              open={rulesOpen}
+              onToggle={() => setRulesOpen((prev) => !prev)}
+            />
             <button
               type="button"
-              onClick={onBackToLobby}
-              className="nb-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#1E1E24]"
+              onClick={() => {
+                playSound("penClick");
+                onBackToLobby();
+              }}
+              className="nb-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#1E1E24] dark:bg-[#171A26] dark:text-[#F8F9FA]"
             >
               <BackArrowIcon className="h-3.5 w-3.5" />
               <span>Back to Lobby</span>
             </button>
             <button
               type="button"
-              onClick={onLeaveRoom}
+              onClick={() => {
+                playSound("penClick");
+                onLeaveRoom();
+              }}
               className="nb-btn-sm rounded-xl bg-[#FF6B6B] px-3.5 py-1.5 text-xs font-extrabold text-[#1E1E24]"
             >
               Leave
             </button>
           </div>
         </div>
+
+        <SessionLeaderboardStrip room={room} playerId={playerId} />
       </section>
+
+      <GameRulesDrawer
+        gameId="bingo"
+        open={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+      />
 
       <BotStatusBanner bot={room.bot} />
 
       {/* Main 2-Column Arena: Left 5x5 Board + Right Players & Call Log */}
       <div className="grid items-start gap-6 lg:grid-cols-12">
-        {/* Left: B-I-N-G-O Header + 5x5 Grid */}
+        {/* Left: B-I-N-G-O Header + 5x5 Grid + Highlighter Line Overlay */}
         <section
           aria-label="Your 5x5 Bingo board"
-          className="nb-card-lg animate-kagaz-in rounded-3xl bg-white p-5 sm:p-6 lg:col-span-7"
+          className="nb-card-lg animate-kagaz-in rounded-3xl p-5 sm:p-6 lg:col-span-7"
         >
           {/* Turn / Setup Prompt Banner */}
           <div
-            className={`mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#1E1E24] px-4 py-2.5 text-xs font-extrabold ${
+            className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#1E1E24] px-4 py-2.5 text-xs font-extrabold ${
               isSetup
                 ? me?.isReady
                   ? "bg-[#06D6A0] text-[#1E1E24]"
@@ -213,6 +291,16 @@ export function BingoGameArena({
             )}
           </div>
 
+          {comboBanner && (
+            <div
+              role="status"
+              data-testid="bingo-combo-banner"
+              className="animate-kagaz-modal mb-3 rounded-xl border-2 border-[#1E1E24] bg-[#FFD166] px-4 py-2 text-center font-display text-sm font-bold tracking-wide text-[#1E1E24] shadow-[3px_3px_0px_#1E1E24]"
+            >
+              {comboBanner}
+            </div>
+          )}
+
           {/* B - I - N - G - O Letter Indicators (Light up 1..5 lines) */}
           <div className="mb-3.5 flex items-center justify-between gap-2">
             <div
@@ -225,12 +313,12 @@ export function BingoGameArena({
                 return (
                   <div
                     key={letter}
-                    className={`font-display flex h-12 items-center justify-center rounded-xl border-[2.5px] border-[#1E1E24] text-xl font-bold transition-all duration-200 ${
+                    className={`nb-tile font-display flex h-12 items-center justify-center rounded-xl border-[2.5px] border-[#1E1E24] text-xl font-bold ${
                       isFifthLit
                         ? "animate-bingo-pop bg-[#06D6A0] text-[#1E1E24] shadow-[3px_3px_0px_#1E1E24]"
                         : lit
                           ? "animate-bingo-pop bg-[#FF6B6B] text-[#1E1E24] shadow-[3px_3px_0px_#1E1E24]"
-                          : "bg-[#FAF8F5] text-[#8A8A96]"
+                          : "bg-[#FAF8F5] text-[#8A8A96] dark:bg-[#161925] dark:text-[#64748B]"
                     }`}
                   >
                     {letter}
@@ -240,97 +328,138 @@ export function BingoGameArena({
             </div>
           </div>
 
-          {/* 5x5 Interactive Grid */}
-          <div
-            role="grid"
-            aria-label="5 by 5 Bingo grid"
-            className="grid grid-cols-5 gap-2"
-          >
-            {myBoard.map((cellValue, idx) => {
-              const isCalled = cellValue !== null && calledSet.has(cellValue);
-              const isJustCalled =
-                cellValue !== null && lastCalled?.number === cellValue;
-              const isPartOfCompletedLine = completedCellSet.has(idx);
+          {/* 5x5 Interactive Grid + Completed Highlighter Lines SVG Overlay */}
+          <div className="relative">
+            <div
+              role="grid"
+              aria-label="5 by 5 Bingo grid"
+              className="grid grid-cols-5 gap-2"
+            >
+              {myBoard.map((cellValue, idx) => {
+                const isCalled = cellValue !== null && calledSet.has(cellValue);
+                const isJustCalled =
+                  cellValue !== null && lastCalled?.number === cellValue;
+                const isPartOfCompletedLine = completedCellSet.has(idx);
 
-              const canClickSetup = isSetup && !me?.isReady;
-              const canClickCall =
-                isPlaying &&
-                isMyTurn &&
-                cellValue !== null &&
-                !isCalled;
+                const canClickSetup = isSetup && !me?.isReady;
+                const canClickCall =
+                  isPlaying &&
+                  isMyTurn &&
+                  cellValue !== null &&
+                  !isCalled;
 
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    if (isSetup) {
-                      handleSetupCellClick(idx);
-                    } else if (canClickCall && cellValue !== null) {
-                      playPlayfulChime("ding");
-                      onCallNumber(cellValue);
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      if (isSetup) {
+                        handleSetupCellClick(idx);
+                      } else if (canClickCall && cellValue !== null) {
+                        onCallNumber(cellValue);
+                      }
+                    }}
+                    disabled={isSetup ? !canClickSetup : !canClickCall}
+                    aria-label={
+                      cellValue === null
+                        ? `Empty cell ${idx + 1}`
+                        : `Number ${cellValue}${isCalled ? ", called" : ""}`
                     }
-                  }}
-                  disabled={isSetup ? !canClickSetup : !canClickCall}
-                  aria-label={
-                    cellValue === null
-                      ? `Empty cell ${idx + 1}`
-                      : `Number ${cellValue}${isCalled ? ", called" : ""}`
-                  }
-                  className={`font-display relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border-[2.5px] border-[#1E1E24] text-lg font-bold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#118AB2] sm:text-2xl ${
-                    isSetup
-                      ? cellValue !== null
-                        ? me?.isReady
-                          ? "bg-[#06D6A0]/35 text-[#1E1E24]"
-                          : "bg-[#FFD166] text-[#1E1E24] shadow-[2px_2px_0px_#1E1E24] hover:bg-[#FF6B6B]/30"
-                        : "border-dashed bg-[#FAF8F5] text-[#8A8A96] hover:bg-[#FFD166]/25"
-                      : isCalled
-                        ? isPartOfCompletedLine
-                          ? `${isJustCalled ? "animate-bingo-pop" : ""} bg-[#06D6A0]/45 text-[#1E1E24]`
-                          : `${isJustCalled ? "animate-bingo-pop" : ""} bg-[#FF6B6B]/25 text-[#1E1E24]`
-                        : canClickCall
-                          ? "bg-white text-[#1E1E24] shadow-[3px_3px_0px_#1E1E24] hover:translate-x-[1.5px] hover:translate-y-[1.5px] hover:bg-[#FFD166] hover:shadow-[1.5px_1.5px_0px_#1E1E24]"
-                          : "cursor-default bg-[#FAF8F5] text-[#1E1E24]"
-                  }`}
-                >
-                  <span className={isCalled ? "opacity-55" : ""}>
-                    {cellValue ?? (isSetup && !me?.isReady ? "+" : "")}
-                  </span>
+                    className={`nb-tile font-display relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border-[2.5px] border-[#1E1E24] text-lg font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#118AB2] sm:text-2xl ${
+                      isSetup
+                        ? cellValue !== null
+                          ? me?.isReady
+                            ? "bg-[#06D6A0]/35 text-[#1E1E24]"
+                            : "bg-[#FFD166] text-[#1E1E24] shadow-[2px_2px_0px_#1E1E24] hover:bg-[#FF6B6B]/30"
+                          : "border-dashed bg-[#FAF8F5] text-[#8A8A96] hover:bg-[#FFD166]/25"
+                        : isCalled
+                          ? isPartOfCompletedLine
+                            ? `${isJustCalled ? "animate-bingo-pop" : ""} bg-[#06D6A0]/50 text-[#1E1E24]`
+                            : `${isJustCalled ? "animate-bingo-pop" : ""} bg-[#FF6B6B]/25 text-[#1E1E24] dark:bg-[#FF6B6B]/35 dark:text-[#F8F9FA]`
+                          : canClickCall
+                            ? "bg-white text-[#1E1E24] shadow-[3px_3px_0px_#1E1E24] hover:bg-[#FFD166]"
+                            : "cursor-default bg-[#FAF8F5] text-[#1E1E24]"
+                    }`}
+                  >
+                    <span className={isCalled ? "opacity-60" : ""}>
+                      {cellValue ?? (isSetup && !me?.isReady ? "+" : "")}
+                    </span>
 
-                  {/* Hand-Drawn Animated Cross-Off Slash */}
-                  {isCalled && (
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 100 100"
-                      className="pointer-events-none absolute inset-0 h-full w-full p-2"
-                    >
+                    {/* Hand-Drawn Animated Cross-Off Slash */}
+                    {isCalled && (
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 100 100"
+                        className="pointer-events-none absolute inset-0 h-full w-full p-2"
+                      >
+                        <line
+                          x1="16"
+                          y1="84"
+                          x2="84"
+                          y2="16"
+                          strokeWidth="10"
+                          strokeLinecap="round"
+                          className={`animate-bingo-strike ${
+                            isPartOfCompletedLine
+                              ? "stroke-[#1E1E24]"
+                              : "stroke-[#FF6B6B]"
+                          }`}
+                        />
+                      </svg>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Bold Highlighter Marker Strike-Through Lines across completed Rows / Cols / Diagonals */}
+            {!isSetup && completedLineIndices.length > 0 && (
+              <svg
+                aria-hidden="true"
+                data-testid="bingo-lines-overlay"
+                viewBox="0 0 100 100"
+                className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+              >
+                {completedLineIndices.map((lineIdx) => {
+                  const coords = getBingoLineCoords(lineIdx);
+                  return (
+                    <g key={lineIdx}>
                       <line
-                        x1="16"
-                        y1="84"
-                        x2="84"
-                        y2="16"
-                        strokeWidth="10"
+                        x1={coords.x1}
+                        y1={coords.y1}
+                        x2={coords.x2}
+                        y2={coords.y2}
+                        stroke="#FFD166"
+                        strokeOpacity="0.68"
+                        strokeWidth="5.2"
                         strokeLinecap="round"
-                        className={`animate-bingo-strike ${
-                          isPartOfCompletedLine
-                            ? "stroke-[#1E1E24]"
-                            : "stroke-[#FF6B6B]"
-                        }`}
+                        className="animate-bingo-strike"
                       />
-                    </svg>
-                  )}
-                </button>
-              );
-            })}
+                      <line
+                        x1={coords.x1}
+                        y1={coords.y1}
+                        x2={coords.x2}
+                        y2={coords.y2}
+                        stroke="#1E1E24"
+                        strokeOpacity="0.82"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        className="animate-bingo-strike"
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+            )}
           </div>
 
           {/* Setup Controls OR Live Line Readout */}
           {isSetup ? (
-            <div className="mt-5 space-y-4 border-t-[2.5px] border-[#1E1E24] pt-4">
+            <div className="mt-5 space-y-4 border-t-[2.5px] border-[#1E1E24] pt-4 dark:border-[#F8F9FA]/25">
               {!me?.isReady && remainingNumbers.length > 0 && (
                 <div>
                   <div className="mb-2 flex items-center justify-between text-xs">
-                    <span className="font-extrabold tracking-wide text-[#4A4A55] uppercase">
+                    <span className="font-extrabold tracking-wide text-[#4A4A55] uppercase dark:text-[#B8C0D4]">
                       Manual Number Picker
                     </span>
                     <span className="rounded-md border border-[#1E1E24] bg-[#FFD166] px-2 py-0.5 font-extrabold text-[#1E1E24]">
@@ -344,8 +473,11 @@ export function BingoGameArena({
                         <button
                           key={num}
                           type="button"
-                          onClick={() => setManualPick(num)}
-                          className={`font-display h-8 min-w-8 rounded-lg border-2 border-[#1E1E24] px-1.5 text-xs font-bold transition ${
+                          onClick={() => {
+                            playSound("penClick");
+                            setManualPick(num);
+                          }}
+                          className={`nb-tile font-display h-8 min-w-8 rounded-lg border-2 border-[#1E1E24] px-1.5 text-xs font-bold ${
                             active
                               ? "bg-[#FF6B6B] text-[#1E1E24] shadow-[2px_2px_0px_#1E1E24]"
                               : "bg-[#FAF8F5] text-[#1E1E24] hover:bg-[#FFD166]"
@@ -373,7 +505,7 @@ export function BingoGameArena({
                     type="button"
                     onClick={handleClearBoard}
                     disabled={me?.isReady || placedCount === 0}
-                    className="nb-btn-sm rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#1E1E24]"
+                    className="nb-btn-sm rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#1E1E24] dark:bg-[#171A26] dark:text-[#F8F9FA]"
                   >
                     Clear
                   </button>
@@ -382,7 +514,7 @@ export function BingoGameArena({
                 <button
                   type="button"
                   onClick={() => {
-                    playPlayfulChime("pop");
+                    playSound("penClick");
                     onToggleReady();
                   }}
                   disabled={!isBoardComplete}
@@ -396,10 +528,10 @@ export function BingoGameArena({
               </div>
             </div>
           ) : (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t-[2.5px] border-[#1E1E24] pt-3 text-xs font-bold text-[#4A4A55]">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t-[2.5px] border-[#1E1E24] pt-3 text-xs font-bold text-[#4A4A55] dark:border-[#F8F9FA]/25 dark:text-[#B8C0D4]">
               <span>
                 Your Progress:{" "}
-                <strong className="font-display text-sm text-[#1E1E24]">
+                <strong className="font-display text-sm text-[#1E1E24] dark:text-[#F8F9FA]">
                   {Math.min(5, completedLineCount)} / 5 lines
                 </strong>
               </span>
@@ -410,8 +542,8 @@ export function BingoGameArena({
 
         {/* Right: Players Progress & Called Numbers History */}
         <aside className="space-y-5 lg:col-span-5">
-          <section className="nb-card animate-kagaz-in rounded-3xl bg-white p-5">
-            <h2 className="font-display text-lg font-bold text-[#1E1E24]">
+          <section className="nb-card animate-kagaz-in rounded-3xl p-5">
+            <h2 className="font-display text-lg font-bold text-[#1E1E24] dark:text-[#F8F9FA]">
               Players ({room.players.length})
             </h2>
 
@@ -439,6 +571,8 @@ export function BingoGameArena({
                         ) : (
                           <PlayerAvatarBadge
                             seed={player.playerId}
+                            avatarId={player.avatarId}
+                            avatarColor={player.avatarColor}
                             className="h-6 w-6 shrink-0"
                           />
                         )}
@@ -502,13 +636,13 @@ export function BingoGameArena({
 
           {/* Called Numbers History */}
           {!isSetup && (
-            <section className="nb-card animate-kagaz-in rounded-3xl bg-white p-5">
-              <h2 className="font-display text-lg font-bold text-[#1E1E24]">
+            <section className="nb-card animate-kagaz-in rounded-3xl p-5">
+              <h2 className="font-display text-lg font-bold text-[#1E1E24] dark:text-[#F8F9FA]">
                 Called Numbers ({calledNumbers.length}/25)
               </h2>
 
               {calledNumbers.length === 0 ? (
-                <p className="mt-3 text-xs font-bold text-[#4A4A55]">
+                <p className="mt-3 text-xs font-bold text-[#4A4A55] dark:text-[#B8C0D4]">
                   No numbers called yet.{" "}
                   {turnPlayer ? `${turnPlayer.displayName} picks first!` : ""}
                 </p>
@@ -544,7 +678,7 @@ export function BingoGameArena({
           aria-label="5x5 Bingo Victory"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1E24]/45 p-4"
         >
-          <div className="nb-card-lg animate-kagaz-in relative z-10 w-full max-w-md rounded-3xl bg-white p-6 text-center sm:p-7">
+          <div className="nb-card-lg animate-kagaz-modal relative z-10 w-full max-w-md rounded-3xl p-6 text-center sm:p-7">
             <div className="mx-auto inline-flex rounded-2xl border-2 border-[#1E1E24] bg-[#FFD166] p-3">
               <TrophyDoodleIcon className="h-10 w-10" />
             </div>
@@ -560,12 +694,12 @@ export function BingoGameArena({
               ))}
             </div>
 
-            <h2 className="font-display mt-4 text-3xl font-bold tracking-tight text-[#1E1E24]">
+            <h2 className="font-display mt-4 text-3xl font-bold tracking-tight text-[#1E1E24] dark:text-[#F8F9FA]">
               {didIWin
                 ? "You Won 5x5 Bingo!"
                 : `${primaryWinner?.displayName ?? "Winner"} Wins!`}
             </h2>
-            <p className="mt-1.5 text-sm font-bold text-[#4A4A55]">
+            <p className="mt-1.5 text-sm font-bold text-[#4A4A55] dark:text-[#B8C0D4]">
               {winners.length > 1
                 ? `${winners.map((w) => w.displayName).join(" & ")} completed 5 lines in ${calledNumbers.length} calls.`
                 : `Completed 5 lines in ${calledNumbers.length} number calls.`}
@@ -596,15 +730,21 @@ export function BingoGameArena({
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={onPlayAgain}
+                onClick={() => {
+                  playSound("penClick");
+                  onPlayAgain();
+                }}
                 className="nb-btn flex-1 rounded-xl bg-[#FFD166] px-4 py-3 text-sm font-extrabold text-[#1E1E24]"
               >
                 Play Again
               </button>
               <button
                 type="button"
-                onClick={onBackToLobby}
-                className="nb-btn flex-1 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[#1E1E24]"
+                onClick={() => {
+                  playSound("penClick");
+                  onBackToLobby();
+                }}
+                className="nb-btn flex-1 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[#1E1E24] dark:bg-[#171A26] dark:text-[#F8F9FA]"
               >
                 Back to Lobby
               </button>

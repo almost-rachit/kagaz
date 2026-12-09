@@ -1,7 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BotStatusBanner } from "@/components/BotStatusBanner";
+import {
+  GameRulesDrawer,
+  HowToPlayButton,
+  SessionLeaderboardStrip,
+} from "@/components/GameRulesDrawer";
 import {
   BackArrowIcon,
   BotFaceIcon,
@@ -9,7 +14,7 @@ import {
   PlayerAvatarBadge,
   TrophyDoodleIcon,
 } from "@/components/KagazIllustrations";
-import { playPlayfulChime } from "@/hooks/useKagazPreferences";
+import { playSound } from "@/lib/soundEngine";
 import type { RoomSnapshot } from "@/types/kagaz";
 
 interface DotsBoxesArenaProps {
@@ -46,6 +51,17 @@ export function DotsBoxesArena({
   const me = room.players.find((p) => p.playerId === playerId) ?? null;
 
   const isFinished = room.status === "dots_finished";
+  const [rulesOpen, setRulesOpen] = useState(false);
+
+  const wonEffectPlayedRef = useRef(false);
+  useEffect(() => {
+    if (isFinished && !wonEffectPlayedRef.current) {
+      wonEffectPlayedRef.current = true;
+      playSound("victoryChord");
+    } else if (!isFinished) {
+      wonEffectPlayedRef.current = false;
+    }
+  }, [isFinished]);
   const isMyTurn =
     room.status === "dots_playing" && dots?.currentTurnPlayerId === playerId;
   const turnPlayer =
@@ -95,14 +111,14 @@ export function DotsBoxesArena({
 
   const handleEdgeClick = (edgeId: string) => {
     if (!isMyTurn || drawnSet.has(edgeId)) return;
-    playPlayfulChime("pop");
+    playSound("penClick");
     onDrawEdge(edgeId);
   };
 
   return (
     <div className="space-y-5">
       {/* Top Status Bar */}
-      <section className="nb-card animate-kagaz-in rounded-2xl bg-white p-4 sm:px-6 sm:py-4">
+      <section className="nb-card animate-kagaz-in rounded-2xl p-4 sm:px-6 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
             <div className="rounded-xl border-2 border-[#1E1E24] bg-[#118AB2]/20 p-1">
@@ -110,13 +126,13 @@ export function DotsBoxesArena({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-xl font-bold tracking-tight text-[#1E1E24]">
+                <h1 className="font-display text-xl font-bold tracking-tight text-[#1E1E24] dark:text-[#F8F9FA]">
                   Dots & Boxes
                 </h1>
                 <span className="rounded-lg border-2 border-[#1E1E24] bg-[#FFD166] px-2.5 py-0.5 text-xs font-extrabold text-[#1E1E24]">
                   Room {room.code}
                 </span>
-                <span className="text-xs font-bold text-[#4A4A55]">
+                <span className="text-xs font-bold text-[#4A4A55] dark:text-[#B8C0D4]">
                   {claimedCount}/{totalBoxes} Boxes Claimed
                 </span>
               </div>
@@ -124,11 +140,15 @@ export function DotsBoxesArena({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <HowToPlayButton
+              open={rulesOpen}
+              onToggle={() => setRulesOpen((prev) => !prev)}
+            />
             {me?.isHost && (
               <button
                 type="button"
                 onClick={onBackToLobby}
-                className="nb-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#1E1E24]"
+                className="nb-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#171A26] px-3.5 py-1.5 text-xs font-extrabold text-[#1E1E24] dark:text-[#F8F9FA]"
               >
                 <BackArrowIcon className="h-3.5 w-3.5" />
                 <span>Back to Lobby</span>
@@ -143,7 +163,15 @@ export function DotsBoxesArena({
             </button>
           </div>
         </div>
+
+        <SessionLeaderboardStrip room={room} playerId={playerId} />
       </section>
+
+      <GameRulesDrawer
+        gameId="dots"
+        open={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+      />
 
       <BotStatusBanner bot={room.bot} />
 
@@ -151,7 +179,7 @@ export function DotsBoxesArena({
         {/* Left: Interactive 5x5 Dot Grid */}
         <section
           aria-label="Dots and Boxes board"
-          className="nb-card-lg animate-kagaz-in flex flex-col items-center rounded-3xl bg-white p-5 sm:p-6 lg:col-span-7"
+          className="nb-card-lg animate-kagaz-in flex flex-col items-center rounded-3xl p-5 sm:p-6 lg:col-span-7"
         >
           <div
             className={`mb-4 w-full rounded-xl border-2 border-[#1E1E24] px-4 py-2.5 text-center text-xs font-extrabold ${
@@ -159,7 +187,7 @@ export function DotsBoxesArena({
                 ? "bg-[#06D6A0] text-[#1E1E24]"
                 : isMyTurn
                   ? "bg-[#FFD166] text-[#1E1E24]"
-                  : "bg-[#FAF8F5] text-[#4A4A55]"
+                  : "bg-[#FAF8F5] text-[#4A4A55] dark:text-[#B8C0D4]"
             }`}
           >
             {isFinished
@@ -366,8 +394,8 @@ export function DotsBoxesArena({
 
         {/* Right: Player Territory Scoreboard & Rules */}
         <aside className="space-y-5 lg:col-span-5">
-          <section className="nb-card animate-kagaz-in rounded-3xl bg-white p-5">
-            <h2 className="font-display text-lg font-bold text-[#1E1E24]">
+          <section className="nb-card animate-kagaz-in rounded-3xl p-5">
+            <h2 className="font-display text-lg font-bold text-[#1E1E24] dark:text-[#F8F9FA]">
               Territory Standings
             </h2>
             <ul className="mt-3.5 space-y-2.5">
@@ -392,6 +420,8 @@ export function DotsBoxesArena({
                       ) : (
                         <PlayerAvatarBadge
                           seed={p.playerId}
+                          avatarId={p.avatarId}
+                          avatarColor={p.avatarColor}
                           className="h-7 w-7 shrink-0"
                         />
                       )}
@@ -422,7 +452,7 @@ export function DotsBoxesArena({
             </ul>
           </section>
 
-          <section className="nb-panel rounded-2xl bg-[#FFFDF7] p-4 text-xs font-bold text-[#4A4A55]">
+          <section className="nb-panel rounded-2xl bg-[#FFFDF7] p-4 text-xs font-bold text-[#4A4A55] dark:text-[#B8C0D4]">
             <p className="font-display text-sm font-bold text-[#1E1E24]">
               Quick Rules
             </p>
@@ -443,14 +473,14 @@ export function DotsBoxesArena({
           aria-label="Dots and Boxes Final Winner"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1E24]/45 p-4"
         >
-          <div className="nb-card-lg animate-kagaz-in w-full max-w-md rounded-3xl bg-white p-6 text-center sm:p-7">
+          <div className="nb-card-lg animate-kagaz-modal w-full max-w-md rounded-3xl p-6 text-center sm:p-7">
             <div className="mx-auto inline-flex rounded-2xl border-2 border-[#1E1E24] bg-[#FFD166] p-3">
               <TrophyDoodleIcon className="h-10 w-10" />
             </div>
             <p className="mt-4 inline-block rounded-lg border-2 border-[#1E1E24] bg-[#118AB2] px-3 py-0.5 text-xs font-extrabold text-white uppercase">
               Grid Complete: 16 / 16 Boxes
             </p>
-            <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#1E1E24]">
+            <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#1E1E24] dark:text-[#F8F9FA]">
               {winners.length > 1
                 ? `Tie: ${winners.map((w) => w.displayName).join(" & ")}!`
                 : didIWin
@@ -493,7 +523,7 @@ export function DotsBoxesArena({
               <button
                 type="button"
                 onClick={onBackToLobby}
-                className="nb-btn flex-1 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[#1E1E24]"
+                className="nb-btn flex-1 rounded-xl bg-white dark:bg-[#171A26] px-4 py-3 text-sm font-extrabold text-[#1E1E24] dark:text-[#F8F9FA]"
               >
                 Back to Lobby
               </button>

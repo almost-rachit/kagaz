@@ -18,6 +18,32 @@ export const BINGO_LINE_INDICES: readonly (readonly number[])[] = [
   [4, 8, 12, 16, 20],
 ] as const;
 
+export interface BingoLineCoords {
+  lineIdx: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/**
+ * Returns SVG coordinates in a 0..100 viewBox for each completed row/col/diagonal.
+ */
+export function getBingoLineCoords(lineIdx: number): BingoLineCoords {
+  if (lineIdx >= 0 && lineIdx < 5) {
+    const y = 10 + lineIdx * 20;
+    return { lineIdx, x1: 4, y1: y, x2: 96, y2: y };
+  }
+  if (lineIdx >= 5 && lineIdx < 10) {
+    const x = 10 + (lineIdx - 5) * 20;
+    return { lineIdx, x1: x, y1: 4, x2: x, y2: 96 };
+  }
+  if (lineIdx === 10) {
+    return { lineIdx, x1: 6, y1: 6, x2: 94, y2: 94 };
+  }
+  return { lineIdx, x1: 94, y1: 6, x2: 6, y2: 94 };
+}
+
 /**
  * Generates a Fisher-Yates randomized 25-cell 5x5 Bingo board with numbers 1..25.
  */
@@ -48,22 +74,34 @@ export function getRemainingNumbers(board: readonly (number | null)[]): number[]
 export function analyzeCompletedLines(
   board: readonly (number | null)[],
   calledNumbers: readonly number[],
-): { completedLineCount: number; completedCellSet: Set<number> } {
+): {
+  completedLineCount: number;
+  completedLineIndices: number[];
+  completedCellSet: Set<number>;
+} {
   if (board.length !== 25 || board.some((v) => v === null)) {
-    return { completedLineCount: 0, completedCellSet: new Set() };
+    return {
+      completedLineCount: 0,
+      completedLineIndices: [],
+      completedCellSet: new Set(),
+    };
   }
   const calledSet = new Set(calledNumbers);
+  const completedLineIndices: number[] = [];
   const completedCellSet = new Set<number>();
-  let completedLineCount = 0;
 
-  for (const line of BINGO_LINE_INDICES) {
+  BINGO_LINE_INDICES.forEach((line, lineIdx) => {
     if (line.every((idx) => calledSet.has(board[idx] as number))) {
-      completedLineCount += 1;
+      completedLineIndices.push(lineIdx);
       for (const idx of line) {
         completedCellSet.add(idx);
       }
     }
-  }
+  });
 
-  return { completedLineCount, completedCellSet };
+  return {
+    completedLineCount: completedLineIndices.length,
+    completedLineIndices,
+    completedCellSet,
+  };
 }

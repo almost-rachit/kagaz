@@ -8,6 +8,10 @@ export function createEmptyNpatAnswers() {
   return { name: "", place: "", animal: "", thing: "" };
 }
 
+export function createEmptyNpatTimestamps() {
+  return { name: null, place: null, animal: null, thing: null };
+}
+
 export function normalizeWord(raw) {
   return String(raw || "")
     .trim()
@@ -45,45 +49,76 @@ export function buildInitialApprovals(players, letter) {
 }
 
 /**
- * Computes per-player, per-category points for a round:
- * - 10 pts for a unique valid (approved & non-empty) word
- * - 5 pts when 2+ players have the same valid normalized word
- * - 0 pts for blank or unapproved answers
+ * Computes per-player, per-category points and clash status for a round:
+ * - Unique valid (approved & non-empty) word: 10 points ("unique")
+ * - Duplicate valid word across 2+ players: 10 points ONLY to fastest timestamp ("faster"),
+ *   and 0 points to all slower duplicate players ("too_slow")
+ * - Blank or rejected word: 0 points ("invalid")
  */
 export function computeNpatRoundScores(players, approvals) {
   /** @type {Record<string, Record<string, number>>} */
   const cellPoints = {};
+  /** @type {Record<string, Record<string, "unique" | "faster" | "too_slow" | "invalid">>} */
+  const clashStatus = {};
   /** @type {Record<string, number>} */
   const roundTotals = {};
 
   for (const player of players) {
     cellPoints[player.playerId] = { name: 0, place: 0, animal: 0, thing: 0 };
+    clashStatus[player.playerId] = {
+      name: "invalid",
+      place: "invalid",
+      animal: "invalid",
+      thing: "invalid",
+    };
     roundTotals[player.playerId] = 0;
   }
 
   for (const cat of NPAT_CATEGORIES) {
-    /** @type {Map<string, string[]>} */
+    /** @type {Map<string, { playerId: string; ts: number }[]>} */
     const wordOwners = new Map();
 
-    for (const player of players) {
+    players.forEach((player, orderIdx) => {
       const ans = player.npatAnswers ?? createEmptyNpatAnswers();
       const isApproved = Boolean(approvals?.[player.playerId]?.[cat]);
       const norm = normalizeWord(ans[cat]);
-      if (!isApproved || !norm) continue;
+      if (!isApproved || !norm) return;
+
+      const rawTs = player.npatTimestamps?.[cat];
+      const cleanTs =
+        typeof rawTs === "number" && Number.isFinite(rawTs) && rawTs >= 0
+          ? rawTs
+          : 999999 + orderIdx;
+
       if (!wordOwners.has(norm)) {
         wordOwners.set(norm, []);
       }
-      wordOwners.get(norm).push(player.playerId);
-    }
+      wordOwners.get(norm).push({ playerId: player.playerId, ts: cleanTs });
+    });
 
     for (const owners of wordOwners.values()) {
-      const pts = owners.length === 1 ? 10 : 5;
-      for (const pid of owners) {
-        cellPoints[pid][cat] = pts;
-        roundTotals[pid] += pts;
+      if (owners.length === 1) {
+        const { playerId } = owners[0];
+        cellPoints[playerId][cat] = 10;
+        clashStatus[playerId][cat] = "unique";
+        roundTotals[playerId] += 10;
+        continue;
       }
+
+      // Tie-breaker: lowest completion timestamp wins all 10 points
+      const sorted = [...owners].sort((a, b) => a.ts - b.ts);
+      sorted.forEach((entry, rankIdx) => {
+        if (rankIdx === 0) {
+          cellPoints[entry.playerId][cat] = 10;
+          clashStatus[entry.playerId][cat] = "faster";
+          roundTotals[entry.playerId] += 10;
+        } else {
+          cellPoints[entry.playerId][cat] = 0;
+          clashStatus[entry.playerId][cat] = "too_slow";
+        }
+      });
     }
   }
 
-  return { cellPoints, roundTotals };
+  return { cellPoints, clashStatus, roundTotals };
 }

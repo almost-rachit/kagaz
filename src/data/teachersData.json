@@ -1,0 +1,50 @@
+[
+  {
+    "id": "teach_01",
+    "name": "Prof. Sharma",
+    "department": "Computer Science",
+    "signatureCatchphrase": "Is this O(n log n) or are we just hoping for the best?",
+    "clues": [
+      "Always carries two dry-erase markers in their shirt pocket",
+      "Draws binary trees upside down before erasing half the board",
+      "Gives pop quizzes every rainy Friday morning"
+    ],
+    "difficulty": "easy"
+  },
+  {
+    "id": "teach_02",
+    "name": "Dr. Verma",
+    "department": "Applied Mathematics",
+    "signatureCatchphrase": "The proof is trivial and left as an exercise for the reader.",
+    "clues": [
+      "Adjusts round glasses before saying 'Notice carefully'",
+      "Fills three chalkboards without checking any notes",
+      "Drinks black coffee from a chipped lab mug"
+    ],
+    "difficulty": "medium"
+  },
+  {
+    "id": "teach_03",
+    "name": "Prof. Nair",
+    "department": "Electronics & Robotics",
+    "signatureCatchphrase": "Check your ground pin before blaming the code!",
+    "clues": [
+      "Keeps spare jumper wires coiled around their lanyard",
+      "Can diagnose a burned resistor just by smell",
+      "Starts every lab session with a five-minute hardware story"
+    ],
+    "difficulty": "medium"
+  },
+  {
+    "id": "teach_04",
+    "name": "Dr. Kapoor",
+    "department": "Design & HCI",
+    "signatureCatchphrase": "Put yourself in a sleepy first-year student's shoes.",
+    "clues": [
+      "Carries a yellow sticky-note pad to every viva",
+      "Circles alignment issues with a bright coral marker",
+      "Loves asking 'Why is that button hiding there?'"
+    ],
+    "difficulty": "hard"
+  }
+]

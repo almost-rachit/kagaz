@@ -1,0 +1,16 @@
+export const GAME_IDS = [
+  "bingo",
+  "npat",
+  "wordle",
+  "contact",
+  "uno",
+  "chess",
+  "truthdare",
+  "justchat",
+  "scribble",
+  "dots",
+  "wordbomb",
+  "uttt",
+  "battleship",
+  "guessteacher",
+];

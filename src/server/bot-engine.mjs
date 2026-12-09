@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { BATTLESHIP_CELL_COUNT, BATTLESHIP_GRID_SIZE } from "./battleship-engine.mjs";
 import { BINGO_LINE_INDICES } from "./bingo-engine.mjs";
 import {
   ALL_DOTS_EDGES,
@@ -9,6 +10,20 @@ import {
 import { NPAT_CATEGORIES } from "./npat-engine.mjs";
 import { BOT_DRAWABLE_WORDS, getScribbleBotStrokes } from "./scribble-drawings.mjs";
 import { SCRIBBLE_WORDS } from "./scribble-engine.mjs";
+import {
+  check3x3Outcome,
+  checkGlobalUtttWinner,
+  getLegalUtttMoves,
+  UTTT_WIN_LINES,
+} from "./uttt-engine.mjs";
+import { findWordBombCandidates } from "./wordbomb-engine.mjs";
+import { evaluateWordleGuess, WORDLE_TARGETS } from "./wordle-engine.mjs";
+import { isPlayableUnoCard, UNO_COLORS } from "./uno-engine.mjs";
+export { pickChessBotMoveAsync } from "./chess-ai.mjs";
+export {
+  pickContactBotActionWord,
+  pickContactBotClue,
+} from "./contact-engine.mjs";
 
 const NPAT_DICTIONARY = JSON.parse(
   fs.readFileSync(new URL("./npat-dictionary.json", import.meta.url), "utf8"),
@@ -201,7 +216,7 @@ export function generateNpatBotPlan(letter, difficulty = "medium", usedWordsSet 
     }
     return {
       answers,
-      stepDelaysMs: [2400, 3200, 2900, 3100],
+      stepDelaysMs: [4200, 4800, 4500, 4900],
       finishEarly: false,
     };
   }
@@ -212,18 +227,18 @@ export function generateNpatBotPlan(letter, difficulty = "medium", usedWordsSet 
     }
     return {
       answers,
-      stepDelaysMs: [1800, 2200, 2100, 2400],
+      stepDelaysMs: [2400, 2700, 2500, 2900],
       finishEarly: Math.random() < 0.45,
     };
   }
 
-  // Pro: fills all 4 rapidly with rare 10-pt unique words and finishes early
+  // Pro: fills all 4 rapidly with rare 10-pt unique words and realistic fast timestamps
   for (const cat of NPAT_CATEGORIES) {
     answers[cat] = pickWordFromList(entry[cat].rare, usedWordsSet);
   }
   return {
     answers,
-    stepDelaysMs: [1300, 1450, 1400, 1550],
+    stepDelaysMs: [1550, 1700, 1650, 1850],
     finishEarly: true,
   };
 }
@@ -401,4 +416,486 @@ export function pickDotsBotEdge(drawnEdges, difficulty = "medium") {
     }
   }
   return bestSacrifices[Math.floor(Math.random() * bestSacrifices.length)];
+}
+
+/**
+ * ===================== WORD BOMB BOT AI =====================
+ */
+export function pickWordBombBotWord(prompt, usedWords = [], difficulty = "medium") {
+  const candidates = findWordBombCandidates(prompt, usedWords);
+  if (candidates.length === 0) return null;
+
+  const sortedByLen = [...candidates].sort((a, b) => a.length - b.length);
+
+  if (difficulty === "beginner") {
+    // Picks common short words slowly; occasionally chokes on tricky prompts
+    if (sortedByLen[0].length >= 6 && Math.random() < 0.25) {
+      return null;
+    }
+    const shortPool = sortedByLen.slice(0, Math.max(1, Math.ceil(sortedByLen.length * 0.45)));
+    return shortPool[Math.floor(Math.random() * shortPool.length)];
+  }
+
+  if (difficulty === "medium") {
+    const start = Math.floor(sortedByLen.length * 0.25);
+    const end = Math.max(start + 1, Math.ceil(sortedByLen.length * 0.75));
+    const midPool = sortedByLen.slice(start, end);
+    return midPool[Math.floor(Math.random() * midPool.length)];
+  }
+
+  // Pro: rapidly picks longest valid English words
+  const longPool = sortedByLen.slice(Math.max(0, sortedByLen.length - Math.max(2, Math.ceil(sortedByLen.length * 0.3))));
+  return longPool[Math.floor(Math.random() * longPool.length)];
+}
+
+/**
+ * ===================== ULTIMATE TIC-TAC-TOE BOT AI =====================
+ */
+function hasImmediateLineWin(cells, mark) {
+  for (const [a, b, c] of UTTT_WIN_LINES) {
+    const line = [cells[a], cells[b], cells[c]];
+    if (
+      line.filter((v) => v === mark).length === 2 &&
+      line.includes(null)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function countTwoInRow(cells, mark) {
+  let count = 0;
+  for (const [a, b, c] of UTTT_WIN_LINES) {
+    const line = [cells[a], cells[b], cells[c]];
+    if (line.filter((v) => v === mark).length === 2 && line.includes(null)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function pickUtttBotMove(
+  boards,
+  miniWinners,
+  activeBoard,
+  botMark = "O",
+  difficulty = "medium",
+) {
+  const legal = getLegalUtttMoves(boards, miniWinners, activeBoard);
+  if (legal.length === 0) return null;
+
+  // Beginner: picks random legal move
+  if (difficulty === "beginner") {
+    return legal[Math.floor(Math.random() * legal.length)];
+  }
+
+  const oppMark = botMark === "O" ? "X" : "O";
+
+  // Medium: prioritizes winning local mini-boards or blocking opponent 2-in-a-row
+  if (difficulty === "medium") {
+    const localWinners = legal.filter(({ boardIdx, cellIdx }) => {
+      const next = [...boards[boardIdx]];
+      next[cellIdx] = botMark;
+      return check3x3Outcome(next) === botMark;
+    });
+    if (localWinners.length > 0) {
+      return localWinners[Math.floor(Math.random() * localWinners.length)];
+    }
+
+    const localBlocks = legal.filter(({ boardIdx, cellIdx }) => {
+      const next = [...boards[boardIdx]];
+      next[cellIdx] = oppMark;
+      return check3x3Outcome(next) === oppMark;
+    });
+    if (localBlocks.length > 0) {
+      return localBlocks[Math.floor(Math.random() * localBlocks.length)];
+    }
+
+    const centers = legal.filter((m) => m.cellIdx === 4);
+    if (centers.length > 0 && Math.random() < 0.6) {
+      return centers[Math.floor(Math.random() * centers.length)];
+    }
+    return legal[Math.floor(Math.random() * legal.length)];
+  }
+
+  // Pro: evaluates global win, local win, routing danger, and board control
+  let bestScore = -Infinity;
+  let bestMoves = [];
+
+  for (const { boardIdx, cellIdx } of legal) {
+    let score = 0;
+
+    const nextLocal = [...boards[boardIdx]];
+    nextLocal[cellIdx] = botMark;
+    const localResult = check3x3Outcome(nextLocal);
+    const nextMini = [...miniWinners];
+    nextMini[boardIdx] = localResult;
+
+    // 1. Instant global victory
+    if (checkGlobalUtttWinner(nextMini) === botMark) {
+      score += 50000;
+    }
+
+    // 2. Winning local mini-board & macro positioning (center board/corners favored)
+    if (localResult === botMark) {
+      score += boardIdx === 4 ? 420 : [0, 2, 6, 8].includes(boardIdx) ? 310 : 230;
+      score += countTwoInRow(nextMini, botMark) * 350;
+    }
+
+    // 3. Blocking opponent local 2-in-a-row inside current mini-board
+    const oppBlockTest = [...boards[boardIdx]];
+    oppBlockTest[cellIdx] = oppMark;
+    if (check3x3Outcome(oppBlockTest) === oppMark) {
+      score += 180;
+    }
+
+    // 4. Local center & line building
+    if (cellIdx === 4) score += 25;
+    score += countTwoInRow(nextLocal, botMark) * 35;
+
+    // 5. Routing evaluation: check which mini-board (cellIdx) opponent gets sent to!
+    const targetBoardWinnerAfterMove = nextMini[cellIdx];
+    if (targetBoardWinnerAfterMove !== null) {
+      // Sending opponent to a finished board gives them free-pick anywhere on board!
+      score -= 480;
+    } else {
+      const targetBoardCells = cellIdx === boardIdx ? nextLocal : boards[cellIdx];
+      // Avoid sending opponent to an open board where they can immediately win a mini-board
+      if (hasImmediateLineWin(targetBoardCells, oppMark)) {
+        score -= 420;
+      }
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestMoves = [{ boardIdx, cellIdx }];
+    } else if (score === bestScore) {
+      bestMoves.push({ boardIdx, cellIdx });
+    }
+  }
+
+  return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+}
+
+/**
+ * ===================== GRID BATTLESHIP BOT AI =====================
+ */
+function getOrthogonalNeighbors(cellIdx) {
+  const r = Math.floor(cellIdx / BATTLESHIP_GRID_SIZE);
+  const c = cellIdx % BATTLESHIP_GRID_SIZE;
+  const out = [];
+  if (r > 0) out.push((r - 1) * BATTLESHIP_GRID_SIZE + c);
+  if (r < BATTLESHIP_GRID_SIZE - 1) out.push((r + 1) * BATTLESHIP_GRID_SIZE + c);
+  if (c > 0) out.push(r * BATTLESHIP_GRID_SIZE + (c - 1));
+  if (c < BATTLESHIP_GRID_SIZE - 1) out.push(r * BATTLESHIP_GRID_SIZE + (c + 1));
+  return out;
+}
+
+export function pickBattleshipBotShot(
+  shotsFired = [],
+  knownHits = [],
+  sunkShipCells = [],
+  difficulty = "medium",
+) {
+  const firedSet = new Set(shotsFired);
+  const sunkSet = new Set(sunkShipCells);
+  const available = [];
+  for (let i = 0; i < BATTLESHIP_CELL_COUNT; i++) {
+    if (!firedSet.has(i)) available.push(i);
+  }
+  if (available.length === 0) return null;
+
+  // Beginner: pure random unfired coordinate
+  if (difficulty === "beginner") {
+    return available[Math.floor(Math.random() * available.length)];
+  }
+
+  const activeHits = knownHits.filter((c) => !sunkSet.has(c));
+
+  // Pro: directional target tracking when 2+ active hits align, plus checkerboard parity hunting
+  if (difficulty === "pro" && activeHits.length >= 2) {
+    const activeSet = new Set(activeHits);
+    const directionalTargets = new Set();
+
+    for (const h of activeHits) {
+      const r = Math.floor(h / BATTLESHIP_GRID_SIZE);
+      const c = h % BATTLESHIP_GRID_SIZE;
+      // Horizontal alignment
+      if (
+        (c > 0 && activeSet.has(h - 1)) ||
+        (c < BATTLESHIP_GRID_SIZE - 1 && activeSet.has(h + 1))
+      ) {
+        if (c > 0 && !firedSet.has(h - 1)) directionalTargets.add(h - 1);
+        if (c < BATTLESHIP_GRID_SIZE - 1 && !firedSet.has(h + 1)) {
+          directionalTargets.add(h + 1);
+        }
+      }
+      // Vertical alignment
+      if (
+        (r > 0 && activeSet.has(h - BATTLESHIP_GRID_SIZE)) ||
+        (r < BATTLESHIP_GRID_SIZE - 1 && activeSet.has(h + BATTLESHIP_GRID_SIZE))
+      ) {
+        if (r > 0 && !firedSet.has(h - BATTLESHIP_GRID_SIZE)) {
+          directionalTargets.add(h - BATTLESHIP_GRID_SIZE);
+        }
+        if (
+          r < BATTLESHIP_GRID_SIZE - 1 &&
+          !firedSet.has(h + BATTLESHIP_GRID_SIZE)
+        ) {
+          directionalTargets.add(h + BATTLESHIP_GRID_SIZE);
+        }
+      }
+    }
+
+    if (directionalTargets.size > 0) {
+      const pool = Array.from(directionalTargets);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+  }
+
+  // Medium & Pro: target orthogonal adjacent cells of any active unsunk hit
+  if (activeHits.length > 0) {
+    const adjacentTargets = new Set();
+    for (const h of activeHits) {
+      for (const n of getOrthogonalNeighbors(h)) {
+        if (!firedSet.has(n)) adjacentTargets.add(n);
+      }
+    }
+    if (adjacentTargets.size > 0) {
+      const pool = Array.from(adjacentTargets);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+  }
+
+  // Pro hunt mode: checkerboard parity cells (minimum ship length is 2)
+  if (difficulty === "pro") {
+    const parityCells = available.filter((cellIdx) => {
+      const r = Math.floor(cellIdx / BATTLESHIP_GRID_SIZE);
+      const c = cellIdx % BATTLESHIP_GRID_SIZE;
+      return (r + c) % 2 === 0;
+    });
+    const pool = parityCells.length > 0 ? parityCells : available;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  return available[Math.floor(Math.random() * available.length)];
+}
+
+/**
+ * ===================== WORDLE BOT AI =====================
+ */
+function evalArraysMatch(a, b) {
+  for (let i = 0; i < 5; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * 3-tier Wordle Bot AI solving the same secret word alongside human players:
+ * - Beginner: takes 5 to 6 tries slowly with imperfect candidate filtering
+ * - Medium: solves around 4 tries filtering with prior clues
+ * - Pro: solves in 3 to 4 tries using smart letter-elimination frequency scoring
+ */
+export function pickWordleBotGuess(
+  targetWord,
+  previousGuesses = [],
+  difficulty = "medium",
+) {
+  const target = String(targetWord || "").toUpperCase();
+  const usedSet = new Set(previousGuesses.map((g) => g.toUpperCase()));
+  const turn = previousGuesses.length;
+
+  const priorClues = previousGuesses.map((word) => ({
+    word,
+    eval: evaluateWordleGuess(word, target),
+  }));
+
+  const exactCandidates = WORDLE_TARGETS.filter((cand) => {
+    if (usedSet.has(cand)) return false;
+    return priorClues.every((c) =>
+      evalArraysMatch(evaluateWordleGuess(c.word, cand), c.eval),
+    );
+  });
+
+  if (difficulty === "beginner") {
+    if (turn < 4) {
+      const pool = WORDLE_TARGETS.filter(
+        (w) => !usedSet.has(w) && w !== target,
+      );
+      if (pool.length > 0) {
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+    }
+    if (turn === 4 && Math.random() < 0.55) {
+      const nonTarget = exactCandidates.filter((w) => w !== target);
+      if (nonTarget.length > 0) {
+        return nonTarget[Math.floor(Math.random() * nonTarget.length)];
+      }
+    }
+    if (exactCandidates.includes(target)) return target;
+    return exactCandidates[0] ?? WORDLE_TARGETS[0];
+  }
+
+  if (difficulty === "medium") {
+    if (turn === 0) {
+      const openers = ["STARE", "AUDIO", "PLANT", "EARTH", "CLOUD"];
+      return openers[Math.floor(Math.random() * openers.length)];
+    }
+    if (turn === 1) {
+      const nonTarget = exactCandidates.filter((w) => w !== target);
+      if (nonTarget.length > 0) {
+        return nonTarget[Math.floor(Math.random() * nonTarget.length)];
+      }
+    }
+    if (exactCandidates.length > 0) {
+      return exactCandidates[Math.floor(Math.random() * exactCandidates.length)];
+    }
+    return WORDLE_TARGETS.find((w) => !usedSet.has(w)) ?? target;
+  }
+
+  // Pro: strong information opener, then frequency-scored elimination over candidates
+  if (turn === 0) {
+    const proOpeners = ["CRANE", "SLATE", "TRACE"];
+    return proOpeners[Math.floor(Math.random() * proOpeners.length)];
+  }
+  if (exactCandidates.length <= 2) {
+    return exactCandidates[0] ?? target;
+  }
+
+  const freq = new Map();
+  for (const cand of exactCandidates) {
+    const uniq = new Set(cand.split(""));
+    for (const ch of uniq) {
+      freq.set(ch, (freq.get(ch) ?? 0) + 1);
+    }
+  }
+
+  let bestWord = exactCandidates[0];
+  let bestScore = -1;
+  for (const cand of exactCandidates) {
+    let score = 0;
+    const uniq = new Set(cand.split(""));
+    for (const ch of uniq) {
+      score += freq.get(ch) ?? 0;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestWord = cand;
+    }
+  }
+  return bestWord;
+}
+
+/**
+ * ===================== UNO BOT AI =====================
+ */
+function pickMostCommonHandColor(hand, playedColorCounts = {}) {
+  const counts = { red: 0, blue: 0, green: 0, yellow: 0 };
+  for (const c of hand) {
+    if (c.color !== "wild") counts[c.color] += 1;
+  }
+  return [...UNO_COLORS].sort((a, b) => {
+    const diff = counts[b] - counts[a];
+    if (diff !== 0) return diff;
+    return (playedColorCounts[a] ?? 0) - (playedColorCounts[b] ?? 0);
+  })[0];
+}
+
+export function pickUnoBotAction({
+  hand = [],
+  topCard,
+  activeColor,
+  nextPlayerCardCount = 7,
+  playedColorCounts = {},
+  difficulty = "medium",
+}) {
+  const playable = hand.filter((c) =>
+    isPlayableUnoCard(c, topCard, activeColor),
+  );
+  if (playable.length === 0) {
+    return { action: "draw", callUno: false };
+  }
+
+  const willDropToOne = hand.length === 2;
+  const callUno =
+    willDropToOne &&
+    (difficulty === "pro"
+      ? true
+      : difficulty === "medium"
+        ? Math.random() < 0.85
+        : Math.random() < 0.5);
+
+  if (difficulty === "beginner") {
+    const picked = playable[Math.floor(Math.random() * playable.length)];
+    const chosenColor =
+      picked.color === "wild"
+        ? UNO_COLORS[Math.floor(Math.random() * UNO_COLORS.length)]
+        : undefined;
+    return { action: "play", card: picked, chosenColor, callUno };
+  }
+
+  const preferredColor = pickMostCommonHandColor(hand, playedColorCounts);
+  const nonWilds = playable.filter((c) => c.color !== "wild");
+
+  if (difficulty === "medium") {
+    const colorMatches = nonWilds.filter((c) => c.color === activeColor);
+    const pool =
+      colorMatches.length > 0
+        ? colorMatches
+        : nonWilds.length > 0
+          ? nonWilds
+          : playable;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    return {
+      action: "play",
+      card: picked,
+      chosenColor: picked.color === "wild" ? preferredColor : undefined,
+      callUno,
+    };
+  }
+
+  // Pro: defensive attack (+4 / +2 / skip) when next player is low (<= 2 cards);
+  // otherwise preserves +2 / wild / +4 for defense and prioritizes longest color runs.
+  if (nextPlayerCardCount <= 2) {
+    const attackOrder = ["wild4", "draw2", "skip", "reverse"];
+    for (const val of attackOrder) {
+      const hit = playable.find((c) => c.value === val);
+      if (hit) {
+        return {
+          action: "play",
+          card: hit,
+          chosenColor: hit.color === "wild" ? preferredColor : undefined,
+          callUno,
+        };
+      }
+    }
+  }
+
+  const normalNonWild = nonWilds.filter((c) => c.value !== "draw2");
+  const pool =
+    normalNonWild.length > 0
+      ? normalNonWild
+      : nonWilds.length > 0
+        ? nonWilds
+        : playable;
+
+  // Prefer matching the color Bot has most of, breaking ties by non-wild number cards
+  const scored = [...pool].sort((a, b) => {
+    const aSamePref = a.color === preferredColor ? 1 : 0;
+    const bSamePref = b.color === preferredColor ? 1 : 0;
+    if (bSamePref !== aSamePref) return bSamePref - aSamePref;
+    const aIsAction = ["skip", "reverse", "draw2", "wild", "wild4"].includes(a.value) ? 0 : 1;
+    const bIsAction = ["skip", "reverse", "draw2", "wild", "wild4"].includes(b.value) ? 0 : 1;
+    return bIsAction - aIsAction;
+  });
+
+  const best = scored[0];
+  return {
+    action: "play",
+    card: best,
+    chosenColor: best.color === "wild" ? preferredColor : undefined,
+    callUno,
+  };
 }

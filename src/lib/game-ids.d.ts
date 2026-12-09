@@ -1,0 +1,16 @@
+export declare const GAME_IDS: readonly [
+  "bingo",
+  "npat",
+  "wordle",
+  "contact",
+  "uno",
+  "chess",
+  "truthdare",
+  "justchat",
+  "scribble",
+  "dots",
+  "wordbomb",
+  "uttt",
+  "battleship",
+  "guessteacher",
+];

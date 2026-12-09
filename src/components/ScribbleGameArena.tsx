@@ -11,6 +11,11 @@ import {
 } from "react";
 import { BotStatusBanner } from "@/components/BotStatusBanner";
 import {
+  GameRulesDrawer,
+  HowToPlayButton,
+  SessionLeaderboardStrip,
+} from "@/components/GameRulesDrawer";
+import {
   BackArrowIcon,
   BotFaceIcon,
   CheckDoodleIcon,
@@ -19,7 +24,7 @@ import {
   ScribblePencilIllustration,
   TrophyDoodleIcon,
 } from "@/components/KagazIllustrations";
-import { playPlayfulChime } from "@/hooks/useKagazPreferences";
+import { playSound } from "@/lib/soundEngine";
 import type { RoomSnapshot, ScribbleStrokeSegment } from "@/types/kagaz";
 
 export const SCRIBBLE_CANVAS_WIDTH = 720;
@@ -124,7 +129,18 @@ export function ScribbleGameArena({
   const [isEraser, setIsEraser] = useState<boolean>(false);
 
   const [chatText, setChatText] = useState("");
+  const [rulesOpen, setRulesOpen] = useState(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  const wonEffectPlayedRef = useRef(false);
+  useEffect(() => {
+    if (isFinished && !wonEffectPlayedRef.current) {
+      wonEffectPlayedRef.current = true;
+      playSound("victoryChord");
+    } else if (!isFinished) {
+      wonEffectPlayedRef.current = false;
+    }
+  }, [isFinished]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isPointerDownRef = useRef(false);
@@ -284,7 +300,7 @@ export function ScribbleGameArena({
 
   const handleClearClick = () => {
     if (!isDrawing || !isDrawer) return;
-    playPlayfulChime("pop");
+    playSound("penClick");
     const ctx = canvasRef.current?.getContext("2d");
     if (ctx) paintPaperBackground(ctx);
     onClearCanvas();
@@ -320,7 +336,7 @@ export function ScribbleGameArena({
   return (
     <div className="space-y-5">
       {/* Top Match & Prompt Bar */}
-      <section className="nb-card animate-kagaz-in rounded-2xl bg-white px-5 py-4">
+      <section className="nb-card animate-kagaz-in rounded-2xl px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="rounded-xl border-2 border-[#1E1E24] bg-[#06D6A0]/25 p-1">
@@ -332,7 +348,7 @@ export function ScribbleGameArena({
                 {scribble.turnNumber}/{scribble.totalTurns}
               </p>
               {isChoosing && (
-                <h1 className="font-display text-xl font-bold tracking-tight text-[#1E1E24]">
+                <h1 className="font-display text-xl font-bold tracking-tight text-[#1E1E24] dark:text-[#F8F9FA]">
                   {isDrawer
                     ? "Your turn! Pick 1 of 3 words"
                     : `${drawer?.displayName ?? "Drawer"} is choosing a word...`}
@@ -352,7 +368,7 @@ export function ScribbleGameArena({
                       >
                         {scribble.maskedWord}
                       </span>
-                      <span className="text-xs font-extrabold text-[#4A4A55]">
+                      <span className="text-xs font-extrabold text-[#4A4A55] dark:text-[#B8C0D4]">
                         ({scribble.wordLength} letters)
                       </span>
                     </div>
@@ -360,7 +376,7 @@ export function ScribbleGameArena({
                 </div>
               )}
               {isTurnEnd && (
-                <h1 className="font-display text-xl font-bold tracking-tight text-[#1E1E24]">
+                <h1 className="font-display text-xl font-bold tracking-tight text-[#1E1E24] dark:text-[#F8F9FA]">
                   Word revealed:{" "}
                   <span className="rounded-lg border-2 border-[#1E1E24] bg-[#FFD166] px-2.5 py-0.5 text-[#1E1E24]">
                     {scribble.secretWord}
@@ -368,7 +384,7 @@ export function ScribbleGameArena({
                 </h1>
               )}
               {isFinished && (
-                <h1 className="font-display text-xl font-bold tracking-tight text-[#1E1E24]">
+                <h1 className="font-display text-xl font-bold tracking-tight text-[#1E1E24] dark:text-[#F8F9FA]">
                   Match Complete: Everyone Drew Twice
                 </h1>
               )}
@@ -393,11 +409,15 @@ export function ScribbleGameArena({
                 Next in {turnEndSecondsLeft}s
               </div>
             )}
+            <HowToPlayButton
+              open={rulesOpen}
+              onToggle={() => setRulesOpen((prev) => !prev)}
+            />
             {me?.isHost && (
               <button
                 type="button"
                 onClick={onBackToLobby}
-                className="nb-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#1E1E24]"
+                className="nb-btn-sm inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#171A26] px-3.5 py-1.5 text-xs font-extrabold text-[#1E1E24] dark:text-[#F8F9FA]"
               >
                 <BackArrowIcon className="h-3.5 w-3.5" />
                 <span>Lobby</span>
@@ -412,7 +432,15 @@ export function ScribbleGameArena({
             </button>
           </div>
         </div>
+
+        <SessionLeaderboardStrip room={room} playerId={playerId} />
       </section>
+
+      <GameRulesDrawer
+        gameId="scribble"
+        open={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+      />
 
       <BotStatusBanner bot={room.bot} />
 
@@ -446,6 +474,8 @@ export function ScribbleGameArena({
                 ) : (
                   <PlayerAvatarBadge
                     seed={p.playerId}
+                    avatarId={p.avatarId}
+                    avatarColor={p.avatarColor}
                     className="h-7 w-7 shrink-0"
                   />
                 )}
@@ -460,7 +490,7 @@ export function ScribbleGameArena({
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-extrabold text-[#4A4A55]">
+                  <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-extrabold text-[#4A4A55] dark:text-[#B8C0D4]">
                     {isCurrentDrawer ? (
                       <>
                         <PencilDoodleIcon className="h-3 w-3" />
@@ -492,7 +522,7 @@ export function ScribbleGameArena({
         {/* Canvas Column */}
         <section
           aria-label="Drawing canvas"
-          className="nb-card-lg flex flex-col justify-between rounded-3xl bg-white p-4 lg:col-span-8"
+          className="nb-card-lg flex flex-col justify-between rounded-3xl p-4 lg:col-span-8"
         >
           {/* Paper Canvas Frame */}
           <div className="relative overflow-hidden rounded-2xl border-[2.5px] border-[#1E1E24] bg-white shadow-[3px_3px_0px_#1E1E24]">
@@ -522,7 +552,7 @@ export function ScribbleGameArena({
                     <span className="rounded-lg border-2 border-[#1E1E24] bg-[#FFD166] px-3 py-0.5 text-xs font-extrabold tracking-wide text-[#1E1E24] uppercase">
                       Choose Your Prompt
                     </span>
-                    <h2 className="font-display mt-2 text-2xl font-bold text-[#1E1E24] sm:text-3xl">
+                    <h2 className="font-display mt-2 text-2xl font-bold text-[#1E1E24] dark:text-[#F8F9FA] sm:text-3xl">
                       Pick a word to sketch
                     </h2>
                     <div className="mt-5 grid w-full max-w-lg grid-cols-1 gap-3 sm:grid-cols-3">
@@ -531,10 +561,10 @@ export function ScribbleGameArena({
                           key={word}
                           type="button"
                           onClick={() => {
-                            playPlayfulChime("ding");
+                            playSound("ding");
                             onPickWord(word);
                           }}
-                          className="nb-btn font-display rounded-xl bg-white px-4 py-3.5 text-base font-bold tracking-wider text-[#1E1E24] hover:bg-[#06D6A0]"
+                          className="nb-btn font-display rounded-xl bg-white dark:bg-[#171A26] px-4 py-3.5 text-base font-bold tracking-wider text-[#1E1E24] dark:text-[#F8F9FA] hover:bg-[#06D6A0]"
                         >
                           {word}
                         </button>
@@ -546,10 +576,10 @@ export function ScribbleGameArena({
                     <div className="rounded-2xl border-2 border-[#1E1E24] bg-[#FFD166] p-3">
                       <ScribblePencilIllustration className="animate-kagaz-float h-14 w-14" />
                     </div>
-                    <h2 className="font-display mt-3 text-2xl font-bold text-[#1E1E24]">
+                    <h2 className="font-display mt-3 text-2xl font-bold text-[#1E1E24] dark:text-[#F8F9FA]">
                       {drawer?.displayName ?? "Drawer"} is picking a word...
                     </h2>
-                    <p className="mt-1 text-xs font-extrabold text-[#4A4A55]">
+                    <p className="mt-1 text-xs font-extrabold text-[#4A4A55] dark:text-[#B8C0D4]">
                       Get ready to type your guess in the side chat.
                     </p>
                   </>
@@ -563,7 +593,7 @@ export function ScribbleGameArena({
                 <span className="rounded-lg border-2 border-[#1E1E24] bg-[#06D6A0] px-3 py-0.5 text-xs font-extrabold tracking-wide text-[#1E1E24] uppercase">
                   Turn {scribble.turnNumber} of {scribble.totalTurns} Complete
                 </span>
-                <h2 className="font-display mt-2 text-2xl font-bold text-[#1E1E24] sm:text-3xl">
+                <h2 className="font-display mt-2 text-2xl font-bold text-[#1E1E24] dark:text-[#F8F9FA] sm:text-3xl">
                   The word was{" "}
                   <span className="rounded-xl border-2 border-[#1E1E24] bg-[#FFD166] px-2.5 py-0.5 text-[#1E1E24]">
                     {scribble.secretWord}
@@ -586,7 +616,7 @@ export function ScribbleGameArena({
                   <button
                     type="button"
                     onClick={() => {
-                      playPlayfulChime("pop");
+                      playSound("penClick");
                       onNextTurn();
                     }}
                     className="nb-btn mt-5 rounded-xl bg-[#FF6B6B] px-6 py-2.5 text-sm font-extrabold text-[#1E1E24]"
@@ -683,7 +713,7 @@ export function ScribbleGameArena({
               </div>
             </div>
           ) : (
-            <div className="mt-3.5 flex items-center justify-between rounded-xl border-2 border-[#1E1E24] bg-[#FAF8F5] px-4 py-2 text-xs font-extrabold text-[#4A4A55]">
+            <div className="mt-3.5 flex items-center justify-between rounded-xl border-2 border-[#1E1E24] bg-[#FAF8F5] px-4 py-2 text-xs font-extrabold text-[#4A4A55] dark:text-[#B8C0D4]">
               <span>
                 {isDrawing
                   ? hasGuessed
@@ -703,10 +733,10 @@ export function ScribbleGameArena({
         {/* Side-Chat & Guessing Column */}
         <aside
           aria-label="Live chat and guessing"
-          className="nb-card flex h-[430px] flex-col rounded-3xl bg-white p-4 lg:col-span-4 lg:h-full lg:max-h-[560px]"
+          className="nb-card flex h-[430px] flex-col rounded-3xl p-4 lg:col-span-4 lg:h-full lg:max-h-[560px]"
         >
           <div className="flex items-center justify-between border-b-[2.5px] border-[#1E1E24] pb-2.5">
-            <h2 className="font-display text-base font-bold text-[#1E1E24]">
+            <h2 className="font-display text-base font-bold text-[#1E1E24] dark:text-[#F8F9FA]">
               Live Chat & Guesses
             </h2>
             <span className="rounded-lg border-2 border-[#1E1E24] bg-[#06D6A0] px-2 py-0.5 text-[11px] font-extrabold text-[#1E1E24]">
@@ -744,7 +774,7 @@ export function ScribbleGameArena({
                 return (
                   <div
                     key={entry.id}
-                    className="rounded-lg border border-[#1E1E24]/25 bg-[#FAF8F5] px-2.5 py-1.5 text-[11px] font-bold text-[#4A4A55]"
+                    className="rounded-lg border border-[#1E1E24]/25 bg-[#FAF8F5] px-2.5 py-1.5 text-[11px] font-bold text-[#4A4A55] dark:text-[#B8C0D4]"
                   >
                     {entry.text}
                   </div>
@@ -804,14 +834,14 @@ export function ScribbleGameArena({
           aria-label="Scribble final standings"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1E24]/45 p-4"
         >
-          <div className="nb-card-lg animate-kagaz-in w-full max-w-md rounded-3xl bg-white p-6 text-center sm:p-7">
+          <div className="nb-card-lg animate-kagaz-modal w-full max-w-md rounded-3xl p-6 text-center sm:p-7">
             <div className="mx-auto inline-flex rounded-2xl border-2 border-[#1E1E24] bg-[#FFD166] p-3">
               <TrophyDoodleIcon className="h-10 w-10" />
             </div>
             <p className="mt-4 inline-block rounded-lg border-2 border-[#1E1E24] bg-[#06D6A0] px-3 py-0.5 text-xs font-extrabold text-[#1E1E24] uppercase">
               Everyone Drew Twice: Match Complete
             </p>
-            <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#1E1E24]">
+            <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#1E1E24] dark:text-[#F8F9FA]">
               {winnerNames.length > 1
                 ? `Tie: ${winnerNames.join(" & ")}!`
                 : isMyWin
@@ -854,7 +884,7 @@ export function ScribbleGameArena({
               <button
                 type="button"
                 onClick={onBackToLobby}
-                className="nb-btn flex-1 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[#1E1E24]"
+                className="nb-btn flex-1 rounded-xl bg-white dark:bg-[#171A26] px-4 py-3 text-sm font-extrabold text-[#1E1E24] dark:text-[#F8F9FA]"
               >
                 Back to Lobby
               </button>

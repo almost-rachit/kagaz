@@ -6,6 +6,7 @@ import { IntroLanding } from "@/components/IntroLanding";
 import {
   playPlayfulChime,
   useSoundPreference,
+  useThemePreference,
 } from "@/hooks/useKagazPreferences";
 import type { GameId } from "@/types/kagaz";
 
@@ -18,6 +19,7 @@ const ONBOARDED_KEY = "kagaz_onboarded";
  */
 export function KagazRootShell() {
   const router = useRouter();
+  const { isDark, toggleTheme } = useThemePreference();
   const { soundEnabled, toggleSound } = useSoundPreference();
   const [showIntro, setShowIntro] = useState<boolean | null>(null);
 
@@ -65,6 +67,8 @@ export function KagazRootShell() {
   return (
     <IntroLanding
       onGetStarted={handleGetStarted}
+      isDark={isDark}
+      onToggleTheme={toggleTheme}
       soundEnabled={soundEnabled}
       onToggleSound={toggleSound}
     />
