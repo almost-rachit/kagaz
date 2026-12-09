@@ -3757,11 +3757,12 @@ export function createRoomStore() {
     broadcastRoom(room);
   }
 
-  function handleMessage(socket, rawData) {
+  function processMessage(socket, rawData) {
     let parsedRaw;
     try {
       parsedRaw = JSON.parse(String(rawData));
     } catch {
+      console.warn("[kagaz-ws] Malformed JSON payload received");
       sendJson(socket, {
         type: "error",
         code: "INVALID_JSON",
@@ -3772,6 +3773,11 @@ export function createRoomStore() {
 
     const parsed = clientMessageSchema.safeParse(parsedRaw);
     if (!parsed.success) {
+      console.warn(
+        "[kagaz-ws] Invalid discriminator or payload:",
+        parsedRaw?.type ?? "unknown",
+        parsed.error.issues,
+      );
       sendJson(socket, {
         type: "error",
         code: "INVALID_PAYLOAD",
@@ -5536,6 +5542,27 @@ export function createRoomStore() {
       }
       room.updatedAt = new Date().toISOString();
       broadcastRoom(room);
+      return;
+    }
+
+    console.warn("[kagaz-ws] Unhandled message type:", msg.type);
+    sendJson(socket, {
+      type: "error",
+      code: "UNKNOWN_EVENT",
+      message: `Unsupported action type: ${msg.type}`,
+    });
+  }
+
+  function handleMessage(socket, rawData) {
+    try {
+      processMessage(socket, rawData);
+    } catch (err) {
+      console.error("[kagaz-ws] Handler exception (connection kept alive):", err);
+      sendJson(socket, {
+        type: "error",
+        code: "INTERNAL_ERROR",
+        message: "Failed to process game action. Please try again.",
+      });
     }
   }
 

@@ -209,7 +209,11 @@ export async function pickChessBotMoveAsync(fen, difficulty = "medium") {
 
     // Yield periodically to keep Node WebSocket loop and live Chess clocks 100% responsive
     if (i % 4 === 3) {
-      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) =>
+        typeof setImmediate === "function"
+          ? setImmediate(resolve)
+          : setTimeout(resolve, 0),
+      );
     }
   }
 

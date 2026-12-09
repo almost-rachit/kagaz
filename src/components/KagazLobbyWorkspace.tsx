@@ -233,6 +233,7 @@ export function KagazLobbyWorkspace() {
     createRoom(displayName, selectedGame, avatarId, avatarColor, {
       autoBot: playMode === "offline",
       botDifficulty,
+      useLocalEngine: playMode === "offline",
     });
   };
 
@@ -268,6 +269,7 @@ export function KagazLobbyWorkspace() {
         autoBot: true,
         botDifficulty,
         autoStart: true,
+        useLocalEngine: true,
       });
     } else {
       createRoom(effectiveName, game.id, avatarId, avatarColor);
@@ -303,6 +305,19 @@ export function KagazLobbyWorkspace() {
     }
   };
 
+  const handleGoHome = () => {
+    playSound("penClick");
+    clearError();
+    setToastMsg(null);
+    setAvatarPickerOpen(false);
+    setTeacherModalOpen(false);
+    leaveRoom();
+    if (searchParams.toString().length > 0) {
+      router.replace("/lobby");
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handleResetOnboarding = () => {
     leaveRoom();
     try {
@@ -332,8 +347,14 @@ export function KagazLobbyWorkspace() {
     <div className="kagaz-notebook-grid flex min-h-dvh flex-col overflow-x-clip text-[#1E1E24] dark:text-[#F8F9FA]">
       {/* Playful Ink-Bordered Header */}
       <header className="sticky top-0 z-30 flex min-h-18 w-full flex-wrap items-center justify-between gap-4 border-b-[2.5px] border-[#1E1E24] bg-white/95 px-4 py-2.5 sm:px-8 dark:border-[#F8F9FA]/25 dark:bg-[#1E2230]/95">
-        <div className="flex shrink-0 items-center gap-3">
-          <KagazBrandMark className="h-9 w-9" />
+        <button
+          type="button"
+          onClick={handleGoHome}
+          aria-label="Return to Kagaz Game Hub home"
+          title="Return to Game Hub"
+          className="group flex shrink-0 cursor-pointer items-center gap-3 rounded-xl px-1.5 py-1 transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-rotate-1 hover:scale-[1.03] active:scale-[0.98]"
+        >
+          <KagazBrandMark className="h-9 w-9 transition-transform duration-200 group-hover:-rotate-6" />
           <div className="flex items-center gap-2.5">
             <span className="font-display text-2xl font-bold tracking-tight text-[#1E1E24] dark:text-[#F8F9FA]">
               Kagaz
@@ -342,7 +363,7 @@ export function KagazLobbyWorkspace() {
               Game Hub
             </span>
           </div>
-        </div>
+        </button>
 
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           {room && (
@@ -666,10 +687,15 @@ export function KagazLobbyWorkspace() {
 
                   <button
                     type="submit"
-                    disabled={connectionState !== "connected"}
-                    className="nb-btn mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF6B6B] px-4 py-3 text-sm font-extrabold text-[#1E1E24]"
+                    className="nb-btn mt-5 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#FF6B6B] px-4 py-3 text-sm font-extrabold text-[#1E1E24]"
                   >
-                    <span>Create Room</span>
+                    <span>
+                      {playMode === "offline"
+                        ? "Start Solo Bot Room"
+                        : connectionState === "connecting"
+                          ? "Create Room (Connecting...)"
+                          : "Create Room"}
+                    </span>
                     <span aria-hidden="true">-&gt;</span>
                   </button>
                 </form>
@@ -704,8 +730,7 @@ export function KagazLobbyWorkspace() {
 
                   <button
                     type="submit"
-                    disabled={connectionState !== "connected"}
-                    className="nb-btn mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#06D6A0] px-4 py-3 text-sm font-extrabold text-[#1E1E24]"
+                    className="nb-btn mt-5 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#06D6A0] px-4 py-3 text-sm font-extrabold text-[#1E1E24]"
                   >
                     <span>Join Room</span>
                   </button>

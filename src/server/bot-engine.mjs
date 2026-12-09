@@ -1,4 +1,4 @@
-import fs from "node:fs";
+import NPAT_DICTIONARY from "./npat-dictionary.json" with { type: "json" };
 import { BATTLESHIP_CELL_COUNT, BATTLESHIP_GRID_SIZE } from "./battleship-engine.mjs";
 import { BINGO_LINE_INDICES } from "./bingo-engine.mjs";
 import {
@@ -24,10 +24,6 @@ export {
   pickContactBotActionWord,
   pickContactBotClue,
 } from "./contact-engine.mjs";
-
-const NPAT_DICTIONARY = JSON.parse(
-  fs.readFileSync(new URL("./npat-dictionary.json", import.meta.url), "utf8"),
-);
 
 export const BOT_PROFILES = {
   beginner: {

@@ -147,23 +147,24 @@ body {
 
 .nb-game-card-selected {
   opacity: 1;
-  filter: saturate(1.04);
-  transform: scale(1.03);
+  transform: translate(-3px, -3px);
   border-width: 3px;
-  border-color: #1e1e24;
-  box-shadow: 7px 7px 0px var(--selected-shadow, #1e1e24);
+  border-color: var(--selected-accent, #1e1e24);
+  box-shadow:
+    0 0 0 3px var(--selected-accent, #1e1e24),
+    6px 6px 0px var(--selected-accent, #1e1e24);
 }
 
 .dark .nb-game-card-selected {
-  border-color: #f8f9fa;
+  border-color: var(--selected-accent, #ffd166);
   box-shadow:
-    0 0 0 2px var(--selected-shadow, #ffd166),
-    7px 7px 0px var(--selected-shadow, #090a0f);
+    0 0 0 3px var(--selected-accent, #ffd166),
+    6px 6px 0px var(--selected-accent, #ffd166);
 }
 
 .nb-game-card-dimmed {
-  opacity: 0.72;
-  filter: saturate(0.75);
+  opacity: 0.96;
+  filter: none;
 }
 
 /* Primary tactile buttons: synchronized spring lift on hover & clean press into page */

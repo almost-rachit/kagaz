@@ -2,6 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getOrCreateTabPlayerId } from "@/hooks/useKagazPreferences";
+import {
+  resetLocalBotSession,
+  sendLocalBotPayload,
+  subscribeLocalBotEvents,
+} from "@/lib/localBotTransport";
+import {
+  getWsConnectionState,
+  sendWsPayload,
+  subscribeWsClient,
+  type SocketConnectionState,
+} from "@/lib/wsClient";
 import type {
   BattleshipShipPlacement,
   BotDifficulty,
@@ -18,25 +29,20 @@ import type {
   UnoColor,
 } from "@/types/kagaz";
 
-export type SocketConnectionState =
-  | "connecting"
-  | "connected"
-  | "reconnecting";
+export type { SocketConnectionState };
 
 /**
- * Manages a live browser WebSocket connection to `/ws` for real-time multiplayer
- * room creation, joining, ready-state synchronization, and host game switching.
+ * Manages a singleton WebSocket connection to `/ws` for Online Friends rooms
+ * (with automatic CONNECTING queue) and an isolated in-memory engine for Offline (Bot) mode.
  */
 export function useKagazRoomSocket() {
   const [connectionState, setConnectionState] =
-    useState<SocketConnectionState>("connecting");
+    useState<SocketConnectionState>(() => getWsConnectionState());
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [playerId] = useState<string>(() => getOrCreateTabPlayerId());
 
-  const socketRef = useRef<WebSocket | null>(null);
-  const reconnectTimerRef = useRef<number | null>(null);
-  const pingTimerRef = useRef<number | null>(null);
+  const transportModeRef = useRef<"ws" | "local">("ws");
   const roomRef = useRef<RoomSnapshot | null>(null);
   const lastDisplayNameRef = useRef<string>("");
   const lastAvatarRef = useRef<{ avatarId: number; avatarColor: number }>({
@@ -52,49 +58,53 @@ export function useKagazRoomSocket() {
     roomRef.current = room;
   }, [room]);
 
-  const sendMessage = useCallback((payload: ClientWsMessage): boolean => {
-    const ws = socketRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      setError("WebSocket is reconnecting, please wait a moment and try again.");
-      return false;
+  const handleIncomingServerMsg = useCallback((msg: ServerWsMessage) => {
+    if (msg.type === "room_state") {
+      setRoom(msg.room);
+      setError(null);
+    } else if (msg.type === "scribble_stroke") {
+      for (const listener of scribbleStrokeListenersRef.current) {
+        listener(msg.stroke);
+      }
+    } else if (msg.type === "scribble_clear") {
+      for (const listener of scribbleClearListenersRef.current) {
+        listener();
+      }
+    } else if (msg.type === "left_room") {
+      setRoom(null);
+    } else if (msg.type === "error") {
+      setError(msg.message);
     }
-    ws.send(JSON.stringify(payload));
-    return true;
+  }, []);
+
+  const sendMessage = useCallback((payload: ClientWsMessage): boolean => {
+    if (transportModeRef.current === "local") {
+      sendLocalBotPayload(payload);
+      return true;
+    }
+    return sendWsPayload(payload, (timeoutMessage) => {
+      setError(timeoutMessage);
+    });
   }, []);
 
   useEffect(() => {
-    let disposed = false;
-    let attempt = 0;
-
-    const clearTimers = () => {
-      if (reconnectTimerRef.current !== null) {
-        window.clearTimeout(reconnectTimerRef.current);
-        reconnectTimerRef.current = null;
-      }
-      if (pingTimerRef.current !== null) {
-        window.clearInterval(pingTimerRef.current);
-        pingTimerRef.current = null;
-      }
-    };
-
-    const connect = () => {
-      if (disposed) return;
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
-      const ws = new WebSocket(wsUrl);
-      socketRef.current = ws;
-
-      ws.onopen = () => {
-        if (disposed) {
-          ws.close();
-          return;
+    const unsubWs = subscribeWsClient({
+      onStateChange: (nextState) => {
+        setConnectionState(nextState);
+        if (nextState === "connected") {
+          setError((prev) =>
+            prev?.includes("multiplayer server") ? null : prev,
+          );
         }
-        attempt = 0;
-        setConnectionState("connected");
-        setError(null);
-
-        // If the tab was already inside a room prior to reconnect, re-attach automatically
-        if (roomRef.current && lastDisplayNameRef.current) {
+      },
+      onOpenReconnect: (ws) => {
+        // Re-attach online room automatically after transient reconnects
+        if (
+          transportModeRef.current === "ws" &&
+          roomRef.current &&
+          lastDisplayNameRef.current &&
+          ws.readyState === WebSocket.OPEN
+        ) {
           ws.send(
             JSON.stringify({
               type: "join_room",
@@ -106,63 +116,23 @@ export function useKagazRoomSocket() {
             } satisfies ClientWsMessage),
           );
         }
+      },
+      onMessage: (msg) => {
+        if (transportModeRef.current === "local") return;
+        handleIncomingServerMsg(msg);
+      },
+    });
 
-        pingTimerRef.current = window.setInterval(() => {
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: "ping" }));
-          }
-        }, 25000);
-      };
-
-      ws.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(String(event.data)) as ServerWsMessage;
-          if (msg.type === "room_state") {
-            setRoom(msg.room);
-            setError(null);
-          } else if (msg.type === "scribble_stroke") {
-            for (const listener of scribbleStrokeListenersRef.current) {
-              listener(msg.stroke);
-            }
-          } else if (msg.type === "scribble_clear") {
-            for (const listener of scribbleClearListenersRef.current) {
-              listener();
-            }
-          } else if (msg.type === "left_room") {
-            setRoom(null);
-          } else if (msg.type === "error") {
-            setError(msg.message);
-          }
-        } catch {
-          // Ignore invalid JSON frames
-        }
-      };
-
-      ws.onclose = () => {
-        clearTimers();
-        if (disposed) return;
-        attempt += 1;
-        setConnectionState("reconnecting");
-        const delayMs = Math.min(2500, 350 * Math.pow(1.5, attempt));
-        reconnectTimerRef.current = window.setTimeout(connect, delayMs);
-      };
-
-      ws.onerror = () => {
-        // onclose handles reconnect backoff cleanly
-      };
-    };
-
-    connect();
+    const unsubLocal = subscribeLocalBotEvents((msg) => {
+      if (transportModeRef.current !== "local") return;
+      handleIncomingServerMsg(msg);
+    });
 
     return () => {
-      disposed = true;
-      clearTimers();
-      if (socketRef.current) {
-        socketRef.current.close();
-        socketRef.current = null;
-      }
+      unsubWs();
+      unsubLocal();
     };
-  }, [playerId]);
+  }, [handleIncomingServerMsg, playerId]);
 
   const createRoom = useCallback(
     (
@@ -174,6 +144,7 @@ export function useKagazRoomSocket() {
         autoBot?: boolean;
         botDifficulty?: BotDifficulty;
         autoStart?: boolean;
+        useLocalEngine?: boolean;
       },
     ) => {
       const cleanName = displayName.trim();
@@ -187,6 +158,15 @@ export function useKagazRoomSocket() {
         avatarColor: avatarColor ?? 0,
       };
       setError(null);
+
+      if (options?.useLocalEngine) {
+        resetLocalBotSession();
+        transportModeRef.current = "local";
+      } else {
+        resetLocalBotSession();
+        transportModeRef.current = "ws";
+      }
+
       sendMessage({
         type: "create_room",
         playerId,
@@ -225,6 +205,8 @@ export function useKagazRoomSocket() {
         avatarColor: avatarColor ?? 0,
       };
       setError(null);
+      resetLocalBotSession();
+      transportModeRef.current = "ws";
       sendMessage({
         type: "join_room",
         playerId,
@@ -251,20 +233,16 @@ export function useKagazRoomSocket() {
         lastAvatarRef.current.avatarColor = profile.avatarColor;
       }
       if (!roomRef.current) return;
-      const ws = socketRef.current;
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
-      ws.send(
-        JSON.stringify({
-          type: "update_profile",
-          playerId,
-          code: roomRef.current.code,
-          displayName: profile.displayName?.trim() || undefined,
-          avatarId: profile.avatarId,
-          avatarColor: profile.avatarColor,
-        } satisfies ClientWsMessage),
-      );
+      sendMessage({
+        type: "update_profile",
+        playerId,
+        code: roomRef.current.code,
+        displayName: profile.displayName?.trim() || undefined,
+        avatarId: profile.avatarId,
+        avatarColor: profile.avatarColor,
+      });
     },
-    [playerId],
+    [playerId, sendMessage],
   );
 
   const toggleReady = useCallback(() => {
@@ -308,8 +286,16 @@ export function useKagazRoomSocket() {
   }, [playerId, sendMessage]);
 
   const leaveRoom = useCallback(() => {
+    if (transportModeRef.current === "local") {
+      resetLocalBotSession();
+      transportModeRef.current = "ws";
+      setRoom(null);
+      setError(null);
+      return;
+    }
     if (!roomRef.current) {
       setRoom(null);
+      setError(null);
       return;
     }
     sendMessage({
@@ -318,6 +304,7 @@ export function useKagazRoomSocket() {
       code: roomRef.current.code,
     });
     setRoom(null);
+    setError(null);
   }, [playerId, sendMessage]);
 
   const enterBingoSetup = useCallback(() => {
@@ -380,19 +367,15 @@ export function useKagazRoomSocket() {
   const npatUpdateAnswers = useCallback(
     (answers: NpatAnswers, timestamps?: NpatTimestamps) => {
       if (!roomRef.current) return;
-      const ws = socketRef.current;
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
-      ws.send(
-        JSON.stringify({
-          type: "npat_update_answers",
-          playerId,
-          code: roomRef.current.code,
-          answers,
-          timestamps,
-        } satisfies ClientWsMessage),
-      );
+      sendMessage({
+        type: "npat_update_answers",
+        playerId,
+        code: roomRef.current.code,
+        answers,
+        timestamps,
+      });
     },
-    [playerId],
+    [playerId, sendMessage],
   );
 
   const npatFinishEarly = useCallback(
@@ -475,18 +458,14 @@ export function useKagazRoomSocket() {
   const scribbleSendStroke = useCallback(
     (stroke: ScribbleStrokeSegment) => {
       if (!roomRef.current) return;
-      const ws = socketRef.current;
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
-      ws.send(
-        JSON.stringify({
-          type: "scribble_draw",
-          playerId,
-          code: roomRef.current.code,
-          stroke,
-        } satisfies ClientWsMessage),
-      );
+      sendMessage({
+        type: "scribble_draw",
+        playerId,
+        code: roomRef.current.code,
+        stroke,
+      });
     },
-    [playerId],
+    [playerId, sendMessage],
   );
 
   const scribbleClearCanvas = useCallback(() => {
@@ -681,18 +660,14 @@ export function useKagazRoomSocket() {
   const justchatTyping = useCallback(
     (isTyping: boolean) => {
       if (!roomRef.current) return;
-      const ws = socketRef.current;
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
-      ws.send(
-        JSON.stringify({
-          type: "justchat_typing",
-          playerId,
-          code: roomRef.current.code,
-          isTyping,
-        } satisfies ClientWsMessage),
-      );
+      sendMessage({
+        type: "justchat_typing",
+        playerId,
+        code: roomRef.current.code,
+        isTyping,
+      });
     },
-    [playerId],
+    [playerId, sendMessage],
   );
 
   const wordleGuess = useCallback(

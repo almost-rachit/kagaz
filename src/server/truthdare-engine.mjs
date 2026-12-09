@@ -1,8 +1,4 @@
-import fs from "node:fs";
-
-const DECK_DATA = JSON.parse(
-  fs.readFileSync(new URL("../data/truthdare-deck.json", import.meta.url), "utf8"),
-);
+import DECK_DATA from "../data/truthdare-deck.json" with { type: "json" };
 
 export const TRUTHDARE_VIBES = ["chill", "chaotic"];
 

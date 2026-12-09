@@ -1,8 +1,4 @@
-import fs from "node:fs";
-
-const WORDLE_DATA = JSON.parse(
-  fs.readFileSync(new URL("../data/wordle-words.json", import.meta.url), "utf8"),
-);
+import WORDLE_DATA from "../data/wordle-words.json" with { type: "json" };
 
 export const WORDLE_TARGETS = WORDLE_DATA.targets
   .map((w) => String(w).trim().toUpperCase())

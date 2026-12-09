@@ -32,82 +32,82 @@ const ACCENT_MAP: Record<
   SpotlightAccent,
   {
     tagBg: string;
-    selectedFloodBg: string;
+    selectedPastelBg: string;
     selectedTitleColor: string;
     selectedMetaColor: string;
     selectedArtBg: string;
-    selectedShadow: string;
+    selectedAccent: string;
     artBg: string;
   }
 > = {
   coral: {
     tagBg: "bg-[#FF6B6B] text-[#1E1E24]",
-    selectedFloodBg: "bg-[#FF6B6B] dark:bg-[#FF6B6B]",
-    selectedTitleColor: "text-[#1E1E24]",
-    selectedMetaColor: "text-[#1E1E24]/85",
-    selectedArtBg: "bg-[#FFF5F5]",
-    selectedShadow: "#B91C1C",
+    selectedPastelBg: "bg-[#FFF3F3] dark:bg-[#2B1F26]",
+    selectedTitleColor: "text-[#1E1E24] dark:text-[#F8F9FA]",
+    selectedMetaColor: "text-[#4A4A55] dark:text-[#CBD5E1]",
+    selectedArtBg: "bg-white dark:bg-[#1E2230]",
+    selectedAccent: "#FF6B6B",
     artBg: "bg-[#FF6B6B]/20 dark:bg-[#FF6B6B]/25",
   },
   yellow: {
     tagBg: "bg-[#FFD166] text-[#1E1E24]",
-    selectedFloodBg: "bg-[#FFD166] dark:bg-[#FFD166]",
-    selectedTitleColor: "text-[#1E1E24]",
-    selectedMetaColor: "text-[#1E1E24]/85",
-    selectedArtBg: "bg-[#FFFDF5]",
-    selectedShadow: "#B45309",
+    selectedPastelBg: "bg-[#FFFBEB] dark:bg-[#2B261B]",
+    selectedTitleColor: "text-[#1E1E24] dark:text-[#F8F9FA]",
+    selectedMetaColor: "text-[#4A4A55] dark:text-[#CBD5E1]",
+    selectedArtBg: "bg-white dark:bg-[#1E2230]",
+    selectedAccent: "#F59E0B",
     artBg: "bg-[#FFD166]/30 dark:bg-[#FFD166]/25",
   },
   teal: {
     tagBg: "bg-[#06D6A0] text-[#1E1E24]",
-    selectedFloodBg: "bg-[#06D6A0] dark:bg-[#06D6A0]",
-    selectedTitleColor: "text-[#1E1E24]",
-    selectedMetaColor: "text-[#1E1E24]/85",
-    selectedArtBg: "bg-[#F0FDF9]",
-    selectedShadow: "#047857",
+    selectedPastelBg: "bg-[#ECFDF8] dark:bg-[#192C29]",
+    selectedTitleColor: "text-[#1E1E24] dark:text-[#F8F9FA]",
+    selectedMetaColor: "text-[#4A4A55] dark:text-[#CBD5E1]",
+    selectedArtBg: "bg-white dark:bg-[#1E2230]",
+    selectedAccent: "#059669",
     artBg: "bg-[#06D6A0]/20 dark:bg-[#06D6A0]/25",
   },
   blue: {
     tagBg: "bg-[#118AB2] text-white",
-    selectedFloodBg: "bg-[#118AB2] dark:bg-[#118AB2]",
-    selectedTitleColor: "text-white",
-    selectedMetaColor: "text-white/90",
-    selectedArtBg: "bg-[#EFF8FF]",
-    selectedShadow: "#075985",
+    selectedPastelBg: "bg-[#EFF8FF] dark:bg-[#1B2638]",
+    selectedTitleColor: "text-[#1E1E24] dark:text-[#F8F9FA]",
+    selectedMetaColor: "text-[#4A4A55] dark:text-[#CBD5E1]",
+    selectedArtBg: "bg-white dark:bg-[#1E2230]",
+    selectedAccent: "#118AB2",
     artBg: "bg-[#118AB2]/20 dark:bg-[#118AB2]/30",
   },
   orange: {
     tagBg: "bg-[#FB923C] text-[#1E1E24]",
-    selectedFloodBg: "bg-[#FB923C] dark:bg-[#FB923C]",
-    selectedTitleColor: "text-[#1E1E24]",
-    selectedMetaColor: "text-[#1E1E24]/85",
-    selectedArtBg: "bg-[#FFF7ED]",
-    selectedShadow: "#C2410C",
+    selectedPastelBg: "bg-[#FFF7ED] dark:bg-[#2C211B]",
+    selectedTitleColor: "text-[#1E1E24] dark:text-[#F8F9FA]",
+    selectedMetaColor: "text-[#4A4A55] dark:text-[#CBD5E1]",
+    selectedArtBg: "bg-white dark:bg-[#1E2230]",
+    selectedAccent: "#EA580C",
     artBg: "bg-[#FB923C]/20 dark:bg-[#FB923C]/25",
   },
   purple: {
     tagBg: "bg-[#C084FC] text-[#1E1E24]",
-    selectedFloodBg: "bg-[#C084FC] dark:bg-[#C084FC]",
-    selectedTitleColor: "text-[#1E1E24]",
-    selectedMetaColor: "text-[#1E1E24]/85",
-    selectedArtBg: "bg-[#FAF5FF]",
-    selectedShadow: "#7E22CE",
+    selectedPastelBg: "bg-[#FAF5FF] dark:bg-[#261E34]",
+    selectedTitleColor: "text-[#1E1E24] dark:text-[#F8F9FA]",
+    selectedMetaColor: "text-[#4A4A55] dark:text-[#CBD5E1]",
+    selectedArtBg: "bg-white dark:bg-[#1E2230]",
+    selectedAccent: "#9333EA",
     artBg: "bg-[#C084FC]/20 dark:bg-[#C084FC]/25",
   },
   pink: {
     tagBg: "bg-[#F472B6] text-[#1E1E24]",
-    selectedFloodBg: "bg-[#F472B6] dark:bg-[#F472B6]",
-    selectedTitleColor: "text-[#1E1E24]",
-    selectedMetaColor: "text-[#1E1E24]/85",
-    selectedArtBg: "bg-[#FDF2F8]",
-    selectedShadow: "#BE185D",
+    selectedPastelBg: "bg-[#FDF2F8] dark:bg-[#2B1D29]",
+    selectedTitleColor: "text-[#1E1E24] dark:text-[#F8F9FA]",
+    selectedMetaColor: "text-[#4A4A55] dark:text-[#CBD5E1]",
+    selectedArtBg: "bg-white dark:bg-[#1E2230]",
+    selectedAccent: "#DB2777",
     artBg: "bg-[#F472B6]/20 dark:bg-[#F472B6]/25",
   },
 };
 
 /**
  * Playful Neo-Brutalist Game Card supporting Light & Dark notebook themes,
- * full accent flood + SELECTED SVG stamp on active pick, dimmed inactive peers,
+ * crisp light pastel highlight + 3px colored outline + SELECTED badge on active pick,
  * and diagonal caution tape banner for Under Construction entries.
  */
 export function SpotlightCard({
@@ -142,12 +142,12 @@ export function SpotlightCard({
       style={
         {
           "--stagger": staggerIndex,
-          "--selected-shadow": palette.selectedShadow,
+          "--selected-accent": palette.selectedAccent,
         } as CSSProperties
       }
-      className={`nb-game-card animate-kagaz-stagger group relative flex min-h-[172px] w-full items-stretch justify-between gap-3 overflow-hidden rounded-2xl p-5 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#118AB2] ${
+      className={`nb-game-card animate-kagaz-stagger group relative flex min-h-[172px] w-full cursor-pointer items-stretch justify-between gap-3 overflow-hidden rounded-2xl p-5 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#118AB2] ${
         selected
-          ? `nb-game-card-selected ${palette.selectedFloodBg}`
+          ? `nb-game-card-selected ${palette.selectedPastelBg}`
           : dimmed
             ? "nb-game-card-dimmed bg-white hover:bg-[#FFFDF7] dark:bg-[#1E2230] dark:hover:bg-[#252A3B]"
             : "bg-white hover:bg-[#FFFDF7] dark:bg-[#1E2230] dark:hover:bg-[#252A3B]"
@@ -181,9 +181,7 @@ export function SpotlightCard({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-block rounded-lg border-2 border-[#1E1E24] px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide uppercase ${
-                selected ? "bg-white text-[#1E1E24]" : palette.tagBg
-              }`}
+              className={`inline-block rounded-lg border-2 border-[#1E1E24] px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide uppercase ${palette.tagBg}`}
             >
               {subtitle}
             </span>

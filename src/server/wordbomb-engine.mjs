@@ -1,5 +1,3 @@
-import fs from "node:fs";
-
 export const WORDBOMB_STARTING_LIVES = 3;
 export const WORDBOMB_TURN_SECONDS = 12;
 
@@ -128,20 +126,24 @@ export const WORDBOMB_WORDS = [
   "SANDCASTLE", "SUNSHINE", "FIREPLACE", "BUTTERCUP", "MOONLIGHT", "STARLIGHT", "PINECONE",
 ];
 
-// Build runtime dictionary set augmented smoothly with /usr/share/dict/words if present
+// Build runtime dictionary set augmented on Node with /usr/share/dict/words if present
 const WORDBOMB_DICT_SET = new Set(WORDBOMB_WORDS.map((w) => w.toUpperCase()));
-try {
-  if (fs.existsSync("/usr/share/dict/words")) {
-    const raw = fs.readFileSync("/usr/share/dict/words", "utf8");
-    for (const line of raw.split(/\r?\n/)) {
-      const clean = line.trim();
-      if (/^[a-zA-Z]{3,20}$/.test(clean)) {
-        WORDBOMB_DICT_SET.add(clean.toUpperCase());
+if (typeof process !== "undefined" && process.versions?.node) {
+  import("node:fs")
+    .then(({ default: fs }) => {
+      if (fs.existsSync("/usr/share/dict/words")) {
+        const raw = fs.readFileSync("/usr/share/dict/words", "utf8");
+        for (const line of raw.split(/\r?\n/)) {
+          const clean = line.trim();
+          if (/^[a-zA-Z]{3,20}$/.test(clean)) {
+            WORDBOMB_DICT_SET.add(clean.toUpperCase());
+          }
+        }
       }
-    }
-  }
-} catch {
-  // Built-in dictionary remains active as standalone fallback
+    })
+    .catch(() => {
+      // Built-in dictionary remains active as standalone fallback
+    });
 }
 
 export function pickNextWordBombPrompt(excludePrompt = null) {
