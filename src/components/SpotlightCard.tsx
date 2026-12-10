@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { SelectedStampBadge } from "@/components/KagazIllustrations";
 import { playSound } from "@/lib/soundEngine";
 
@@ -24,6 +24,7 @@ interface SpotlightCardProps {
   underConstruction?: boolean;
   staggerIndex?: number;
   actionHint?: string;
+  alwaysShowHint?: boolean;
   onClick?: () => void;
   onDoubleClick?: () => void;
 }
@@ -121,22 +122,31 @@ export function SpotlightCard({
   underConstruction = false,
   staggerIndex = 0,
   actionHint,
+  alwaysShowHint = false,
   onClick,
   onDoubleClick,
 }: SpotlightCardProps) {
   const palette = ACCENT_MAP[accent];
+  const lastClickAtRef = useRef(0);
+
+  // Detect a double click from click timings so a re-render between clicks
+  // can never swallow the launch in Online (Friends) mode.
+  const handleClick = () => {
+    const now = Date.now();
+    if (now - lastClickAtRef.current <= 340) {
+      lastClickAtRef.current = 0;
+      onDoubleClick?.();
+      return;
+    }
+    lastClickAtRef.current = now;
+    playSound("penClick");
+    onClick?.();
+  };
 
   return (
     <button
       type="button"
-      onClick={() => {
-        playSound("penClick");
-        onClick?.();
-      }}
-      onDoubleClick={(e) => {
-        e.preventDefault();
-        onDoubleClick?.();
-      }}
+      onClick={handleClick}
       onMouseEnter={() => playSound("penHover")}
       aria-pressed={selected}
       style={
@@ -211,7 +221,7 @@ export function SpotlightCard({
           {actionHint && (
             <span
               className={`inline-block rounded-lg border-[1.5px] border-[#1E1E24] px-2 py-0.5 text-[10px] font-extrabold tracking-wide transition-opacity duration-150 ${
-                selected
+                selected || alwaysShowHint
                   ? "bg-white/95 text-[#1E1E24] opacity-100 shadow-[1.5px_1.5px_0px_#1E1E24]"
                   : "bg-[#FFD166] text-[#1E1E24] opacity-0 shadow-[1.5px_1.5px_0px_#1E1E24] group-hover:opacity-100"
               }`}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { IntroLanding } from "@/components/IntroLanding";
 import {
   playPlayfulChime,
+  refreshPreferenceStores,
   useSoundPreference,
   useThemePreference,
 } from "@/hooks/useKagazPreferences";
@@ -24,6 +25,8 @@ export function KagazRootShell() {
   const [showIntro, setShowIntro] = useState<boolean | null>(null);
 
   useEffect(() => {
+    refreshPreferenceStores();
+
     let isOnboarded = false;
     try {
       isOnboarded = window.localStorage.getItem(ONBOARDED_KEY) === "true";

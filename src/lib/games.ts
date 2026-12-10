@@ -50,24 +50,24 @@ export const GAME_CATALOG: readonly GameSpec[] = [
   {
     id: "wordle",
     title: "Wordle",
-    subtitle: "5-Letter Race",
-    meta: "Solo, vs Bot or Race · 6 Tries",
+    subtitle: "5-Letter Puzzle",
+    meta: "Solo Offline or Online Race · 6 Tries",
     tagline:
-      "Crack the 5-letter word in 6 tries solo, vs Bot, or racing friends live.",
+      "Crack the 5-letter word in 6 tries. Play pure solo, or race friends online.",
     accent: "teal",
     minPlayers: 1,
     maxPlayers: 8,
     rules: [
       "Type or tap any everyday 5-letter English word and press Enter across up to 6 rows.",
       "Green means exact letter and spot; yellow means in the word elsewhere; gray means absent.",
-      "In vs Bot or Multiplayer Race, watch your rival's live block silhouette and solve the same word first.",
+      "In Online Race, watch every rival's live block silhouette and solve the same word first.",
     ],
   },
   {
     id: "truthdare",
     title: "Truth or Dare",
     subtitle: "Spin the Pencil",
-    meta: "Solo Pass-and-Play or Room · 2 Vibes",
+    meta: "Local Pass-and-Play or Online Room · 2 Vibes",
     tagline:
       "Spin the pencil, flip 3D Truth or Dare cards in Chill or Chaotic mode, or write custom dares.",
     accent: "coral",
@@ -145,18 +145,18 @@ export const GAME_CATALOG: readonly GameSpec[] = [
   },
   {
     id: "uttt",
-    title: "Ultimate Tic-Tac-Toe",
-    subtitle: "Board Routing",
-    meta: "2 Players · 9 Mini-Boards",
+    title: "Tic-Tac-Toe",
+    subtitle: "Classic + Ultimate",
+    meta: "2 Players · 3x3 or 9 Boards",
     tagline:
-      "Every move sends your rival to the matching mini-board. Claim 3 in a row.",
+      "Play classic 3x3, or switch to Ultimate where every move routes your rival.",
     accent: "purple",
     minPlayers: 2,
     maxPlayers: 2,
     rules: [
-      "Your cell choice inside a mini-board forces your opponent to play next in that matching board position.",
-      "If the routed mini-board is already won or full, the next player gets Free Choice anywhere open.",
-      "Claim 3 mini-boards in a horizontal, vertical, or diagonal line across the macro grid to win.",
+      "Classic mode uses one 3x3 board. Line up 3 marks in a row to win.",
+      "Ultimate mode uses 9 mini-boards: your cell choice sends your rival to that matching mini-board.",
+      "In Ultimate, if the routed mini-board is won or full, the next player gets a free choice anywhere. Claim 3 mini-boards in a line to win.",
     ],
   },
   {
@@ -209,7 +209,7 @@ export const GAME_CATALOG: readonly GameSpec[] = [
   },
   {
     id: "chess",
-    title: "Chess with Timers",
+    title: "Chess",
     subtitle: "FIDE + Clocks",
     meta: "2 Players · Bullet, Blitz, Rapid",
     tagline:
@@ -218,7 +218,7 @@ export const GAME_CATALOG: readonly GameSpec[] = [
     minPlayers: 2,
     maxPlayers: 2,
     rules: [
-      "Choose Bullet (1+0), Blitz (3+2), Rapid (10+0), or No Timer in the lobby before launching.",
+      "Choose Bullet (1+0), Blitz (3+2), Rapid (10+0), or No Timer in the left rail or room lobby.",
       "Full FIDE rules apply including castling, en passant, promotion, check alerts, and draw rules.",
       "Checkmate your rival or win on time when the opponent's active clock hits 0:00.",
     ],

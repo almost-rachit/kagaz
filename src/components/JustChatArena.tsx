@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BotStatusBanner } from "@/components/BotStatusBanner";
+import { GameArenaShell } from "@/components/GameArenaShell";
 import {
   GameRulesDrawer,
   HowToPlayButton,
@@ -109,7 +110,14 @@ export function JustChatArena({
   if (!chat) return null;
 
   return (
-    <div className="space-y-5">
+    <GameArenaShell
+      room={room}
+      playerId={playerId}
+      gameId="justchat"
+      onBackToLobby={onBackToLobby}
+      onLeaveRoom={onLeaveRoom}
+      stage={
+        <div className="arena-scroll safe-bottom [&>section:first-of-type]:hidden flex h-full w-full flex-col items-stretch justify-start overflow-y-auto">
       {/* Top Status Bar */}
       <section className="nb-card animate-kagaz-in rounded-2xl p-4 sm:px-6 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -340,6 +348,8 @@ export function JustChatArena({
           </button>
         </form>
       </section>
-    </div>
+        </div>
+      }
+    />
   );
 }

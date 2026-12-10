@@ -155,8 +155,10 @@ export interface WordBombStateSnapshot {
 }
 
 export type UtttMark = "X" | "O";
+export type TttVariant = "classic" | "ultimate";
 
 export interface UtttStateSnapshot {
+  variant: TttVariant;
   boards: (UtttMark | null)[][];
   miniWinners: (UtttMark | "D" | null)[];
   activeBoard: number | null;
@@ -485,6 +487,7 @@ export interface RoomSnapshot {
   uno: UnoStateSnapshot | null;
   chess: ChessStateSnapshot | null;
   unoBotCount?: number;
+  tttVariant?: TttVariant;
   chessTimeControl?: ChessTimeControl;
   createdAt: string;
   updatedAt: string;
@@ -516,6 +519,7 @@ export const clientWsMessageSchema = z.discriminatedUnion("type", [
     autoBot: z.boolean().optional(),
     botDifficulty: botDifficultySchema.optional(),
     autoStart: z.boolean().optional(),
+    tttVariant: z.enum(["classic", "ultimate"]).optional(),
   }),
   z.object({
     type: z.literal("join_room"),
@@ -701,6 +705,12 @@ export const clientWsMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("uttt_play_again"),
     playerId: z.string().min(4).max(64),
     code: z.string().trim().toUpperCase(),
+  }),
+  z.object({
+    type: z.literal("set_ttt_variant"),
+    playerId: z.string().min(4).max(64),
+    code: z.string().trim().toUpperCase(),
+    variant: z.enum(["classic", "ultimate"]),
   }),
   z.object({
     type: z.literal("battleship_set_fleet"),

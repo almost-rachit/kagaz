@@ -137,11 +137,24 @@ export function ensureWsConnected(): WebSocket | null {
 }
 
 /**
- * Subscribes a React hook to singleton WebSocket lifecycle events without tearing down the socket on unmount.
+ * Opens the singleton socket on demand. Offline (Bot) mode never calls this,
+ * so no WebSocket is created until a real online action needs it.
  */
-export function subscribeWsClient(listener: WsClientListener): () => void {
+export function connectWsClient(): WebSocket | null {
+  return ensureWsConnected();
+}
+
+/**
+ * Subscribes a React hook to singleton WebSocket lifecycle events without tearing down the socket on unmount.
+ * Pass `connect: false` for Offline (Bot) mode so subscription never opens a socket.
+ */
+export function subscribeWsClient(
+  listener: WsClientListener,
+  options?: { connect?: boolean },
+): () => void {
   listeners.add(listener);
-  const ws = ensureWsConnected();
+  const shouldConnect = options?.connect !== false;
+  const ws = shouldConnect ? ensureWsConnected() : null;
   if (ws && ws.readyState === WebSocket.OPEN) {
     listener.onStateChange("connected");
   } else {
@@ -150,6 +163,17 @@ export function subscribeWsClient(listener: WsClientListener): () => void {
   return () => {
     listeners.delete(listener);
   };
+}
+
+/**
+ * Drops queued online payloads so a stale create_room or join_room frame is never
+ * delivered after the player already left or switched to Offline (Bot) mode.
+ */
+export function clearPendingWsQueue(): void {
+  for (const item of pendingQueue) {
+    window.clearTimeout(item.timeoutId);
+  }
+  pendingQueue = [];
 }
 
 /**

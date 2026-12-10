@@ -10,6 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { BotStatusBanner } from "@/components/BotStatusBanner";
+import { GameArenaShell } from "@/components/GameArenaShell";
 import {
   GameRulesDrawer,
   HowToPlayButton,
@@ -146,6 +147,51 @@ export function ScribbleGameArena({
   const isPointerDownRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const lastTurnKeyRef = useRef<string>("");
+  // Strokes stay in the virtual 720x450 space, drawn with a device pixel ratio
+  // transform so any screen size reproduces the same picture predictably.
+  const strokesRef = useRef<ScribbleStrokeSegment[]>([]);
+  const dprRef = useRef(1);
+
+  const redrawCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const dpr = dprRef.current;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintPaperBackground(ctx);
+    for (const stroke of strokesRef.current) {
+      drawStrokeSegment(ctx, stroke);
+    }
+  }, []);
+
+  const resizeCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return;
+    const dpr = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+    const nextW = Math.max(1, Math.round(rect.width * dpr));
+    const nextH = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== nextW || canvas.height !== nextH) {
+      canvas.width = nextW;
+      canvas.height = nextH;
+    }
+    dprRef.current = dpr;
+    redrawCanvas();
+  }, [redrawCanvas]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    resizeCanvas();
+    const observer = new ResizeObserver(() => resizeCanvas());
+    observer.observe(canvas);
+    window.addEventListener("orientationchange", resizeCanvas);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("orientationchange", resizeCanvas);
+    };
+  }, [resizeCanvas]);
 
   const [drawSecondsLeft, setDrawSecondsLeft] = useState(60);
   useEffect(() => {
@@ -184,11 +230,13 @@ export function ScribbleGameArena({
   useEffect(() => {
     const unsubscribe = subscribeCanvas(
       (stroke) => {
+        strokesRef.current = [...strokesRef.current, stroke];
         const ctx = canvasRef.current?.getContext("2d");
         if (!ctx) return;
         drawStrokeSegment(ctx, stroke);
       },
       () => {
+        strokesRef.current = [];
         const ctx = canvasRef.current?.getContext("2d");
         if (!ctx) return;
         paintPaperBackground(ctx);
@@ -200,18 +248,13 @@ export function ScribbleGameArena({
   useEffect(() => {
     if (!scribble) return;
     const turnKey = `${scribble.round}-${scribble.turnNumber}-${room.status === "scribble_choosing" ? "choose" : "play"}`;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!ctx) return;
 
     if (turnKey !== lastTurnKeyRef.current) {
       lastTurnKeyRef.current = turnKey;
-      paintPaperBackground(ctx);
-      for (const stroke of scribble.strokes) {
-        drawStrokeSegment(ctx, stroke);
-      }
+      strokesRef.current = [...scribble.strokes];
+      redrawCanvas();
     }
-  }, [room.status, scribble]);
+  }, [room.status, scribble, redrawCanvas]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -334,7 +377,16 @@ export function ScribbleGameArena({
   const isMyWin = scribble.winnerIds.includes(playerId);
 
   return (
-    <div className="space-y-5">
+    <GameArenaShell
+      room={room}
+      playerId={playerId}
+      gameId="scribble"
+      onBackToLobby={onBackToLobby}
+      onLeaveRoom={onLeaveRoom}
+      onPlayAgain={onPlayAgain}
+      turnPlayerId={scribble.drawerPlayerId}
+      stage={
+        <div className="arena-scroll [&>section:first-of-type]:hidden flex h-full w-full items-center justify-center overflow-y-auto">
       {/* Top Match & Prompt Bar */}
       <section className="nb-card animate-kagaz-in rounded-2xl px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -535,7 +587,7 @@ export function ScribbleGameArena({
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
               aria-label="Shared scribble drawing board"
-              className={`block aspect-[16/10] w-full touch-none select-none ${
+              className={`arena-canvas block aspect-[16/10] w-full touch-none select-none ${
                 isDrawing && isDrawer
                   ? isEraser
                     ? "cursor-cell"
@@ -733,7 +785,7 @@ export function ScribbleGameArena({
         {/* Side-Chat & Guessing Column */}
         <aside
           aria-label="Live chat and guessing"
-          className="nb-card flex h-[430px] flex-col rounded-3xl p-4 lg:col-span-4 lg:h-full lg:max-h-[560px]"
+          className="nb-card flex h-[min(430px,46dvh)] flex-col rounded-3xl p-4 lg:col-span-4 lg:h-full lg:max-h-[560px]"
         >
           <div className="flex items-center justify-between border-b-[2.5px] border-[#1E1E24] pb-2.5">
             <h2 className="font-display text-base font-bold text-[#1E1E24] dark:text-[#F8F9FA]">
@@ -892,6 +944,8 @@ export function ScribbleGameArena({
           </div>
         </div>
       )}
-    </div>
+        </div>
+      }
+    />
   );
 }

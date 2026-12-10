@@ -24,6 +24,7 @@ import {
   pickDotsBotEdge,
   pickScribbleBotGuess,
   pickScribbleBotWordAndStrokes,
+  pickClassicTttBotMove,
   pickUtttBotMove,
   pickWordBombBotWord,
   pickWordleBotGuess,
@@ -61,6 +62,7 @@ import {
 } from "./scribble-engine.mjs";
 import {
   applyUtttMove,
+  check3x3Outcome,
   createEmptyUtttState,
   getLegalUtttMoves,
 } from "./uttt-engine.mjs";
@@ -111,6 +113,7 @@ const clientMessageSchema = z.discriminatedUnion("type", [
     autoBot: z.boolean().optional(),
     botDifficulty: z.enum(BOT_DIFFICULTIES).optional(),
     autoStart: z.boolean().optional(),
+    tttVariant: z.enum(["classic", "ultimate"]).optional(),
   }),
   z.object({
     type: z.literal("join_room"),
@@ -303,6 +306,12 @@ const clientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("uttt_play_again"),
     playerId: z.string().min(4).max(64),
     code: z.string().trim().toUpperCase(),
+  }),
+  z.object({
+    type: z.literal("set_ttt_variant"),
+    playerId: z.string().min(4).max(64),
+    code: z.string().trim().toUpperCase(),
+    variant: z.enum(["classic", "ultimate"]),
   }),
   z.object({
     type: z.literal("battleship_set_fleet"),
@@ -685,6 +694,7 @@ export function createRoomStore() {
    */
   function syncBotRosterForGame(room) {
     if (!room?.botConfig?.enabled) return;
+    if (room.gameId === "wordle" || room.gameId === "truthdare") return;
     const difficulty = room.botConfig.difficulty;
     const profile = getBotProfile(difficulty);
     const targetBots =
@@ -1139,8 +1149,12 @@ export function createRoomStore() {
     room.dots = null;
     room.wordbomb = null;
     room.battleship = null;
+    const variant = room.tttVariant === "ultimate" ? "ultimate" : "classic";
     room.uttt = {
       ...createEmptyUtttState(),
+      variant,
+      // Classic mode plays a single 3x3 board stored in board 0.
+      activeBoard: variant === "classic" ? 0 : null,
       winnerIds: [],
     };
     for (const member of room.players) {
@@ -2120,6 +2134,54 @@ export function createRoomStore() {
     if (room.status !== "uttt_playing" || !room.uttt) return false;
     const moverIdx = room.players.findIndex((p) => p.playerId === mover.playerId);
     const mark = moverIdx === 0 ? "X" : "O";
+
+    if (room.uttt.variant === "classic") {
+      if (boardIdx !== 0) return false;
+      const cells = room.uttt.boards[0];
+      if (cells[cellIdx] !== null) return false;
+      const nextCells = [...cells];
+      nextCells[cellIdx] = mark;
+      room.uttt.boards = room.uttt.boards.map((b, i) =>
+        i === 0 ? nextCells : b,
+      );
+      room.uttt.lastMove = { boardIdx: 0, cellIdx, mark };
+      const outcome = check3x3Outcome(nextCells);
+      room.uttt.globalWinner = outcome;
+
+      if (room.botConfig?.enabled) {
+        setBotReaction(room, mover.isBot ? "scored" : "blocked");
+      }
+
+      if (outcome !== null) {
+        room.status = "uttt_finished";
+        if (outcome === "D") {
+          room.uttt.winnerIds = room.players.map((p) => p.playerId);
+        } else {
+          const winIdx = outcome === "X" ? 0 : 1;
+          room.uttt.winnerIds = room.players[winIdx]
+            ? [room.players[winIdx].playerId]
+            : [];
+        }
+        const classicPts = {};
+        room.uttt.winnerIds.forEach((id) => {
+          classicPts[id] = outcome === "D" ? 10 : 15;
+        });
+        recordSessionMatchResult(
+          room,
+          outcome === "D" ? [] : room.uttt.winnerIds,
+          classicPts,
+        );
+      } else {
+        room.uttt.currentTurnIndex =
+          (room.uttt.currentTurnIndex + 1) % room.players.length;
+      }
+
+      room.updatedAt = new Date().toISOString();
+      broadcastRoom(room);
+      scheduleBotTurnIfNeeded(room);
+      return true;
+    }
+
     const prevMini = room.uttt.miniWinners[boardIdx];
 
     const next = applyUtttMove(
@@ -2900,13 +2962,23 @@ export function createRoomStore() {
       registerBotTimeout(room, getBotDelayMs(difficulty), () => {
         if (room.status !== "uttt_playing" || !room.uttt) return;
         room.botConfig.isThinking = false;
-        const move = pickUtttBotMove(
-          room.uttt.boards,
-          room.uttt.miniWinners,
-          room.uttt.activeBoard,
-          botMark,
-          difficulty,
-        );
+        const move =
+          room.uttt.variant === "classic"
+            ? (() => {
+                const cellIdx = pickClassicTttBotMove(
+                  room.uttt.boards[0],
+                  botMark,
+                  difficulty,
+                );
+                return cellIdx === null ? null : { boardIdx: 0, cellIdx };
+              })()
+            : pickUtttBotMove(
+                room.uttt.boards,
+                room.uttt.miniWinners,
+                room.uttt.activeBoard,
+                botMark,
+                difficulty,
+              );
         if (move) {
           executeUtttMove(room, bot, move.boardIdx, move.cellIdx);
         }
@@ -3602,6 +3674,7 @@ export function createRoomStore() {
         : null,
       uttt: isUtttState && room.uttt
         ? {
+            variant: room.uttt.variant ?? "ultimate",
             boards: room.uttt.boards,
             miniWinners: room.uttt.miniWinners,
             activeBoard: room.uttt.activeBoard,
@@ -3619,6 +3692,7 @@ export function createRoomStore() {
       uno: unoSnapshot,
       chess: chessSnapshot,
       unoBotCount: room.unoBotCount ?? 1,
+      tttVariant: room.tttVariant ?? "classic",
       chessTimeControl: room.chessTimeControl ?? "blitz",
       createdAt: room.createdAt,
       updatedAt: room.updatedAt,
@@ -3802,6 +3876,7 @@ export function createRoomStore() {
         gameId: msg.gameId,
         status: "lobby",
         unoBotCount: 1,
+        tttVariant: msg.tttVariant === "ultimate" ? "ultimate" : "classic",
         chessTimeControl: "blitz",
         botConfig: null,
         botTimers: new Set(),
@@ -3855,7 +3930,10 @@ export function createRoomStore() {
       rooms.set(code, room);
       socketIndex.set(socket, { code, playerId: msg.playerId });
 
-      if (msg.autoBot && msg.gameId !== "justchat" && msg.gameId !== "guessteacher") {
+      // Wordle is pure Solo offline and Truth or Dare is local pass-and-play,
+      // so neither one gets a Bot opponent.
+      const botlessGames = ["justchat", "guessteacher", "wordle", "truthdare"];
+      if (msg.autoBot && !botlessGames.includes(msg.gameId)) {
         const diff = msg.botDifficulty ?? "medium";
         const profile = getBotProfile(diff);
         room.botConfig = {
@@ -4161,8 +4239,18 @@ export function createRoomStore() {
         });
         return;
       }
-      if (room.status !== "lobby") return;
       room.chessTimeControl = msg.timeControl;
+      if (
+        room.gameId === "chess" &&
+        (room.status === "chess_playing" || room.status === "chess_finished")
+      ) {
+        resetRoomToChess(room);
+        room.updatedAt = new Date().toISOString();
+        broadcastRoom(room);
+        scheduleBotTurnIfNeeded(room);
+        return;
+      }
+      if (room.status !== "lobby") return;
       room.updatedAt = new Date().toISOString();
       broadcastRoom(room);
       return;
@@ -4885,6 +4973,24 @@ export function createRoomStore() {
 
     if (msg.type === "uttt_play_again") {
       if (room.gameId !== "uttt") return;
+      resetRoomToUttt(room);
+      room.updatedAt = new Date().toISOString();
+      broadcastRoom(room);
+      scheduleBotTurnIfNeeded(room);
+      return;
+    }
+
+    if (msg.type === "set_ttt_variant") {
+      if (room.gameId !== "uttt") return;
+      if (!player.isHost) {
+        sendJson(socket, {
+          type: "error",
+          code: "HOST_ONLY",
+          message: "Only the host can switch Tic-Tac-Toe modes.",
+        });
+        return;
+      }
+      room.tttVariant = msg.variant;
       resetRoomToUttt(room);
       room.updatedAt = new Date().toISOString();
       broadcastRoom(room);

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BotStatusBanner } from "@/components/BotStatusBanner";
+import { GameArenaShell } from "@/components/GameArenaShell";
 import {
   GameRulesDrawer,
   HowToPlayButton,
@@ -186,7 +187,16 @@ export function BingoGameArena({
   };
 
   return (
-    <div className="space-y-5">
+    <GameArenaShell
+      room={room}
+      playerId={playerId}
+      gameId="bingo"
+      onBackToLobby={onBackToLobby}
+      onLeaveRoom={onLeaveRoom}
+      onPlayAgain={onPlayAgain}
+      turnPlayerId={room.bingo?.currentTurnPlayerId}
+      stage={
+        <div className="arena-scroll [&>section:first-of-type]:hidden flex h-full w-full items-center justify-center overflow-y-auto">
       {/* Top Room & Status Strip */}
       <section className="nb-card animate-kagaz-in rounded-2xl p-4 sm:px-6 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -333,7 +343,7 @@ export function BingoGameArena({
             <div
               role="grid"
               aria-label="5 by 5 Bingo grid"
-              className="grid grid-cols-5 gap-2"
+              className="mx-auto grid aspect-square w-full max-w-[min(460px,calc(100dvh-22rem))] grid-cols-5 gap-1.5 sm:gap-2"
             >
               {myBoard.map((cellValue, idx) => {
                 const isCalled = cellValue !== null && calledSet.has(cellValue);
@@ -752,6 +762,8 @@ export function BingoGameArena({
           </div>
         </div>
       )}
-    </div>
+        </div>
+      }
+    />
   );
 }

@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { BotStatusBanner } from "@/components/BotStatusBanner";
+import { GameArenaShell } from "@/components/GameArenaShell";
 import {
   GameRulesDrawer,
   HowToPlayButton,
@@ -176,7 +177,15 @@ export function ContactGameArena({
     ct.activeClue?.creatorPlayerId !== playerId;
 
   return (
-    <div className="space-y-4">
+    <GameArenaShell
+      room={room}
+      playerId={playerId}
+      gameId="contact"
+      onBackToLobby={onBackToLobby}
+      onLeaveRoom={onLeaveRoom}
+      onPlayAgain={onPlayAgain}
+      stage={
+        <div className="arena-scroll safe-bottom [&>header:first-of-type]:hidden flex h-full w-full flex-col items-stretch justify-start overflow-y-auto">
       <header className="nb-panel rounded-3xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -599,6 +608,8 @@ export function ContactGameArena({
           </div>
         </section>
       )}
-    </div>
+        </div>
+      }
+    />
   );
 }

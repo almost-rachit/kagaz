@@ -38,6 +38,26 @@ function subscribeWindowEvents(
   };
 }
 
+/**
+ * Re-reads every persisted preference after hydration. The server cannot read
+ * localStorage, so the first client render uses the server defaults. This nudge
+ * makes the UI show the saved theme, mode and name without a page reload.
+ */
+export function refreshPreferenceStores() {
+  if (typeof window === "undefined") return;
+  const events = [
+    SOUND_CHANGE_EVENT,
+    THEME_CHANGE_EVENT,
+    NAME_CHANGE_EVENT,
+    AVATAR_CHANGE_EVENT,
+    PLAY_MODE_CHANGE_EVENT,
+    BOT_DIFF_CHANGE_EVENT,
+  ];
+  for (const eventName of events) {
+    window.dispatchEvent(new Event(eventName));
+  }
+}
+
 function getThemeSnapshot(): boolean {
   return document.documentElement.classList.contains("dark");
 }

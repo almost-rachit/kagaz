@@ -445,6 +445,109 @@ export function pickWordBombBotWord(prompt, usedWords = [], difficulty = "medium
 }
 
 /**
+ * ===================== CLASSIC 3x3 TIC-TAC-TOE BOT AI =====================
+ */
+function classicTttWinner(cells) {
+  for (const [a, b, c] of UTTT_WIN_LINES) {
+    if (cells[a] && cells[a] === cells[b] && cells[a] === cells[c]) {
+      return cells[a];
+    }
+  }
+  return cells.every((c) => c !== null) ? "D" : null;
+}
+
+function classicTttMinimax(cells, mark, botMark, oppMark, depth = 0, alpha = -Infinity, beta = Infinity) {
+  const outcome = classicTttWinner(cells);
+  if (outcome === botMark) return 10 - depth;
+  if (outcome === oppMark) return depth - 10;
+  if (outcome === "D") return 0;
+
+  const maximizing = mark === botMark;
+  let best = maximizing ? -Infinity : Infinity;
+
+  for (let idx = 0; idx < 9; idx++) {
+    if (cells[idx] !== null) continue;
+    const next = [...cells];
+    next[idx] = mark;
+    const score = classicTttMinimax(
+      next,
+      maximizing ? oppMark : botMark,
+      botMark,
+      oppMark,
+      depth + 1,
+      alpha,
+      beta,
+    );
+    if (maximizing) {
+      best = Math.max(best, score);
+      alpha = Math.max(alpha, score);
+    } else {
+      best = Math.min(best, score);
+      beta = Math.min(beta, score);
+    }
+    if (beta <= alpha) break;
+  }
+  return best;
+}
+
+/**
+ * 3-tier Classic Tic-Tac-Toe Bot:
+ * Beginner picks any legal cell, Medium takes wins and blocks threats,
+ * Pro plays the optimal Minimax line.
+ */
+export function pickClassicTttBotMove(cells = [], botMark = "O", difficulty = "medium") {
+  const legal = [];
+  for (let idx = 0; idx < 9; idx++) {
+    if (cells[idx] === null) legal.push(idx);
+  }
+  if (legal.length === 0) return null;
+
+  const oppMark = botMark === "X" ? "O" : "X";
+
+  if (difficulty === "beginner") {
+    return legal[Math.floor(Math.random() * legal.length)];
+  }
+
+  const winning = legal.filter((idx) => {
+    const next = [...cells];
+    next[idx] = botMark;
+    return classicTttWinner(next) === botMark;
+  });
+  if (winning.length > 0) return winning[0];
+
+  const blocking = legal.filter((idx) => {
+    const next = [...cells];
+    next[idx] = oppMark;
+    return classicTttWinner(next) === oppMark;
+  });
+  if (blocking.length > 0) return blocking[0];
+
+  if (difficulty === "medium") {
+    if (cells[4] === null) return 4;
+    const corners = [0, 2, 6, 8].filter((idx) => cells[idx] === null);
+    if (corners.length > 0) {
+      return corners[Math.floor(Math.random() * corners.length)];
+    }
+    return legal[Math.floor(Math.random() * legal.length)];
+  }
+
+  let bestScore = -Infinity;
+  let bestMoves = [];
+  for (const idx of legal) {
+    const next = [...cells];
+    next[idx] = botMark;
+    const score = classicTttMinimax(next, oppMark, botMark, oppMark);
+    if (score > bestScore) {
+      bestScore = score;
+      bestMoves = [idx];
+    } else if (score === bestScore) {
+      bestMoves.push(idx);
+    }
+  }
+  return bestMoves[Math.floor(Math.random() * bestMoves.length)] ?? legal[0];
+}
+
+/**
  * ===================== ULTIMATE TIC-TAC-TOE BOT AI =====================
  */
 function hasImmediateLineWin(cells, mark) {
@@ -814,14 +917,15 @@ export function pickUnoBotAction({
     return { action: "draw", callUno: false };
   }
 
+  // Difficulty based forget rates: Beginner forgets often, Pro almost never.
   const willDropToOne = hand.length === 2;
   const callUno =
     willDropToOne &&
     (difficulty === "pro"
-      ? true
+      ? Math.random() < 0.9
       : difficulty === "medium"
-        ? Math.random() < 0.85
-        : Math.random() < 0.5);
+        ? Math.random() < 0.7
+        : Math.random() < 0.4);
 
   if (difficulty === "beginner") {
     const picked = playable[Math.floor(Math.random() * playable.length)];

@@ -8,6 +8,8 @@ import {
   subscribeLocalBotEvents,
 } from "@/lib/localBotTransport";
 import {
+  clearPendingWsQueue,
+  connectWsClient,
   getWsConnectionState,
   sendWsPayload,
   subscribeWsClient,
@@ -19,6 +21,7 @@ import type {
   ChessTimeControl,
   ClientWsMessage,
   GameId,
+  TttVariant,
   NpatAnswers,
   NpatCategory,
   NpatTimestamps,
@@ -34,8 +37,10 @@ export type { SocketConnectionState };
 /**
  * Manages a singleton WebSocket connection to `/ws` for Online Friends rooms
  * (with automatic CONNECTING queue) and an isolated in-memory engine for Offline (Bot) mode.
+ * Pass `autoConnect: false` while Offline (Bot) mode is active so the socket stays closed.
  */
-export function useKagazRoomSocket() {
+export function useKagazRoomSocket(options?: { autoConnect?: boolean }) {
+  const autoConnect = options?.autoConnect !== false;
   const [connectionState, setConnectionState] =
     useState<SocketConnectionState>(() => getWsConnectionState());
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
@@ -121,7 +126,7 @@ export function useKagazRoomSocket() {
         if (transportModeRef.current === "local") return;
         handleIncomingServerMsg(msg);
       },
-    });
+    }, { connect: autoConnect });
 
     const unsubLocal = subscribeLocalBotEvents((msg) => {
       if (transportModeRef.current !== "local") return;
@@ -132,7 +137,13 @@ export function useKagazRoomSocket() {
       unsubWs();
       unsubLocal();
     };
-  }, [handleIncomingServerMsg, playerId]);
+  }, [autoConnect, handleIncomingServerMsg, playerId]);
+
+  // Online mode pre-warms the socket; Offline (Bot) mode keeps the network untouched.
+  useEffect(() => {
+    if (!autoConnect) return;
+    connectWsClient();
+  }, [autoConnect]);
 
   const createRoom = useCallback(
     (
@@ -145,6 +156,7 @@ export function useKagazRoomSocket() {
         botDifficulty?: BotDifficulty;
         autoStart?: boolean;
         useLocalEngine?: boolean;
+        tttVariant?: TttVariant;
       },
     ) => {
       const cleanName = displayName.trim();
@@ -161,6 +173,7 @@ export function useKagazRoomSocket() {
 
       if (options?.useLocalEngine) {
         resetLocalBotSession();
+        clearPendingWsQueue();
         transportModeRef.current = "local";
       } else {
         resetLocalBotSession();
@@ -177,6 +190,7 @@ export function useKagazRoomSocket() {
         autoBot: options?.autoBot,
         botDifficulty: options?.botDifficulty,
         autoStart: options?.autoStart,
+        tttVariant: options?.tttVariant,
       });
     },
     [playerId, sendMessage],
@@ -206,6 +220,7 @@ export function useKagazRoomSocket() {
       };
       setError(null);
       resetLocalBotSession();
+      clearPendingWsQueue();
       transportModeRef.current = "ws";
       sendMessage({
         type: "join_room",
@@ -286,6 +301,7 @@ export function useKagazRoomSocket() {
   }, [playerId, sendMessage]);
 
   const leaveRoom = useCallback(() => {
+    clearPendingWsQueue();
     if (transportModeRef.current === "local") {
       resetLocalBotSession();
       transportModeRef.current = "ws";
@@ -785,6 +801,19 @@ export function useKagazRoomSocket() {
     [playerId, sendMessage],
   );
 
+  const setTttVariant = useCallback(
+    (variant: TttVariant) => {
+      if (!roomRef.current) return;
+      sendMessage({
+        type: "set_ttt_variant",
+        playerId,
+        code: roomRef.current.code,
+        variant,
+      });
+    },
+    [playerId, sendMessage],
+  );
+
   const setChessTimeControl = useCallback(
     (timeControl: ChessTimeControl) => {
       if (!roomRef.current) return;
@@ -1006,6 +1035,7 @@ export function useKagazRoomSocket() {
     startMatch,
     setBotOpponent,
     setUnoBotCount,
+    setTttVariant,
     setChessTimeControl,
     returnToLobby,
     leaveRoom,

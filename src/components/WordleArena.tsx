@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import wordleWordsData from "@/data/wordle-words.json";
 import { BotStatusBanner } from "@/components/BotStatusBanner";
+import { GameArenaShell } from "@/components/GameArenaShell";
 import {
   GameRulesDrawer,
   HowToPlayButton,
@@ -82,7 +83,7 @@ function getKeyClasses(
 }
 
 /**
- * Interactive 6-Row Wordle Arena (Solo, vs Bot & Multiplayer Race)
+ * Interactive 6-Row Wordle Arena (Solo Offline and Multiplayer Race)
  * with 3D tile-flip reveals, invalid-word row shake, 1-letter Hint,
  * colorblind mode, win streaks, and live spoiler-free opponent silhouettes.
  */
@@ -124,6 +125,7 @@ export function WordleArena({
     } else if (wd.myRows.length === 0) {
       prevRowCountRef.current = 0;
       streakRecordedRef.current = false;
+      queueMicrotask(() => setCurrentGuess(""));
     }
   }, [wd]);
 
@@ -261,7 +263,15 @@ export function WordleArena({
   const didIWin = wd.winnerIds.includes(playerId);
 
   return (
-    <div className="space-y-5">
+    <GameArenaShell
+      room={room}
+      playerId={playerId}
+      gameId="wordle"
+      onBackToLobby={onBackToLobby}
+      onLeaveRoom={onLeaveRoom}
+      onPlayAgain={onPlayAgain}
+      stage={
+        <div className="arena-scroll [&>section:first-of-type]:hidden flex h-full w-full items-center justify-center overflow-y-auto">
       {/* Top Status Header */}
       <section className="nb-card animate-kagaz-in rounded-2xl p-4 sm:px-6 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -402,7 +412,7 @@ export function WordleArena({
                             ? { animationDelay: `${cIdx * 85}ms` }
                             : undefined
                         }
-                        className={`font-display flex h-13 w-13 items-center justify-center rounded-xl border-[2.5px] text-2xl font-bold shadow-[3px_3px_0px_var(--shadow-color)] sm:h-14 sm:w-14 ${getTileClasses(
+                        className={`font-display flex h-[var(--wordle-tile)] w-[var(--wordle-tile)] items-center justify-center rounded-xl border-[2.5px] text-[clamp(1rem,4.2vw,1.5rem)] font-bold shadow-[3px_3px_0px_var(--shadow-color)] ${getTileClasses(
                           evalState,
                           colorblind,
                         )} ${submitted ? "animate-wordle-flip" : ""} ${
@@ -439,7 +449,7 @@ export function WordleArena({
                       onClick={() => handleKeyPress(k)}
                       disabled={myFinished}
                       aria-label={k === "BACK" ? "Backspace" : k}
-                      className={`nb-tile font-display flex h-11 items-center justify-center rounded-lg border-2 border-[#1E1E24] font-bold shadow-[2px_2px_0px_#1E1E24] ${
+                      className={`nb-tile font-display flex h-[var(--wordle-key)] items-center justify-center rounded-lg border-2 border-[#1E1E24] text-xs font-bold shadow-[2px_2px_0px_#1E1E24] sm:text-sm ${
                         wide ? "px-2.5 text-[11px] sm:px-3.5" : "min-w-8 flex-1 text-sm sm:text-base"
                       } ${getKeyClasses(status, colorblind)}`}
                     >
@@ -612,6 +622,8 @@ export function WordleArena({
           </div>
         </div>
       )}
-    </div>
+        </div>
+      }
+    />
   );
 }

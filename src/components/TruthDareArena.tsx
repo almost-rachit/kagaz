@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BotStatusBanner } from "@/components/BotStatusBanner";
+import { GameArenaShell } from "@/components/GameArenaShell";
 import {
   GameRulesDrawer,
   HowToPlayButton,
@@ -77,7 +78,7 @@ function describeSlice(
 }
 
 /**
- * Interactive Truth or Dare Arena supporting Multiplayer Rooms, vs Bot,
+ * Interactive Truth or Dare Arena supporting Local Pass-and-Play and Online Rooms,
  * and Pass-and-Play wheel editing, with Spin the Pencil and 3D flippable cards.
  */
 export function TruthDareArena({
@@ -104,6 +105,15 @@ export function TruthDareArena({
     () => td?.participants.map((p) => p.name).join(", ") ?? "Player 1, Player 2",
   );
   const [isSpinningAnim, setIsSpinningAnim] = useState(false);
+  const spinTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (spinTimeoutRef.current !== null) {
+        window.clearTimeout(spinTimeoutRef.current);
+      }
+    };
+  }, []);
 
   if (!td) return null;
 
@@ -117,7 +127,11 @@ export function TruthDareArena({
     playSound("ding");
     setIsSpinningAnim(true);
     onSpin();
-    window.setTimeout(() => {
+    if (spinTimeoutRef.current !== null) {
+      window.clearTimeout(spinTimeoutRef.current);
+    }
+    spinTimeoutRef.current = window.setTimeout(() => {
+      spinTimeoutRef.current = null;
       setIsSpinningAnim(false);
       playSound("stamp");
     }, 1850);
@@ -150,7 +164,14 @@ export function TruthDareArena({
   const sliceDeg = 360 / count;
 
   return (
-    <div className="space-y-5">
+    <GameArenaShell
+      room={room}
+      playerId={playerId}
+      gameId="truthdare"
+      onBackToLobby={onBackToLobby}
+      onLeaveRoom={onLeaveRoom}
+      stage={
+        <div className="arena-scroll [&>section:first-of-type]:hidden flex h-full w-full items-center justify-center overflow-y-auto">
       {/* Top Bar */}
       <section className="nb-card animate-kagaz-in rounded-2xl p-4 sm:px-6 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -356,7 +377,7 @@ export function TruthDareArena({
               : "Step 1: Spin the Pencil"}
           </span>
 
-          <div className="relative my-5 h-64 w-64">
+          <div className="relative mx-auto my-3 h-[min(16rem,40dvh)] w-[min(16rem,40dvh)] shrink-0 sm:my-5">
             <svg viewBox="0 0 240 240" className="h-full w-full drop-shadow-[4px_4px_0px_#1E1E24]">
               <circle
                 cx="120"
@@ -595,6 +616,8 @@ export function TruthDareArena({
           </div>
         </section>
       </div>
-    </div>
+        </div>
+      }
+    />
   );
 }

@@ -18,7 +18,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Kagaz: Tabletop Paper Party Games",
   description:
-    "Playful multiplayer pen-and-paper mini-game hub for 5x5 Bingo, Name Place Animal Thing, Scribble, Dots & Boxes, Word Bomb, Ultimate Tic-Tac-Toe, and Grid Battleship.",
+    "Playful multiplayer pen-and-paper mini-game hub for 5x5 Bingo, Name Place Animal Thing, Scribble, Dots & Boxes, Word Bomb, Tic-Tac-Toe, Grid Battleship, UNO, and Chess.",
 };
 
 const THEME_INIT_SCRIPT = `

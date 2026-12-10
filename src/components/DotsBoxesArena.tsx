@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BotStatusBanner } from "@/components/BotStatusBanner";
+import { GameArenaShell } from "@/components/GameArenaShell";
 import {
   GameRulesDrawer,
   HowToPlayButton,
@@ -116,7 +117,16 @@ export function DotsBoxesArena({
   };
 
   return (
-    <div className="space-y-5">
+    <GameArenaShell
+      room={room}
+      playerId={playerId}
+      gameId="dots"
+      onBackToLobby={onBackToLobby}
+      onLeaveRoom={onLeaveRoom}
+      onPlayAgain={onPlayAgain}
+      turnPlayerId={dots.currentTurnPlayerId}
+      stage={
+        <div className="arena-scroll [&>section:first-of-type]:hidden flex h-full w-full items-center justify-center overflow-y-auto">
       {/* Top Status Bar */}
       <section className="nb-card animate-kagaz-in rounded-2xl p-4 sm:px-6 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -197,7 +207,7 @@ export function DotsBoxesArena({
                 : `Waiting for ${turnPlayer?.displayName ?? "opponent"} to draw a line...`}
           </div>
 
-          <div className="w-full max-w-[440px] rounded-2xl border-[2.5px] border-[#1E1E24] bg-[#FAF8F5] p-2 shadow-[4px_4px_0px_#1E1E24]">
+          <div className="mx-auto w-full max-w-[min(440px,calc(100dvh-21rem))] rounded-2xl border-[2.5px] border-[#1E1E24] bg-[#FAF8F5] p-2 shadow-[4px_4px_0px_#1E1E24]">
             <svg
               viewBox={`0 0 ${svgSize} ${svgSize}`}
               className="h-auto w-full select-none"
@@ -531,6 +541,8 @@ export function DotsBoxesArena({
           </div>
         </div>
       )}
-    </div>
+        </div>
+      }
+    />
   );
 }

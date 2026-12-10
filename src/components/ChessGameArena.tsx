@@ -2,21 +2,14 @@
 
 import { Chess, type Square } from "chess.js";
 import { useEffect, useMemo, useState } from "react";
-import { BotStatusBanner } from "@/components/BotStatusBanner";
 import {
   ChessPieceSvg,
   type ChessPieceColor,
   type ChessPieceType,
 } from "@/components/ChessPieceSvg";
+import { GameArenaShell, type ArenaLogEntry } from "@/components/GameArenaShell";
 import {
-  GameRulesDrawer,
-  HowToPlayButton,
-  SessionLeaderboardStrip,
-} from "@/components/GameRulesDrawer";
-import {
-  BackArrowIcon,
   BotFaceIcon,
-  ChessBoardIllustration,
   PlayerAvatarBadge,
   TrophyDoodleIcon,
 } from "@/components/KagazIllustrations";
@@ -33,6 +26,8 @@ interface ChessGameArenaProps {
   onPlayAgain: () => void;
   onBackToLobby: () => void;
   onLeaveRoom: () => void;
+  onSetBotDifficulty?: (difficulty: "beginner" | "medium" | "pro") => void;
+  onSetTimeControl?: (timeControl: ChessTimeControl) => void;
 }
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
@@ -73,12 +68,12 @@ export function ChessGameArena({
   onPlayAgain,
   onBackToLobby,
   onLeaveRoom,
+  onSetBotDifficulty,
+  onSetTimeControl,
 }: ChessGameArenaProps) {
   const ch = room.chess;
   const me = room.players.find((p) => p.playerId === playerId);
   const isHost = Boolean(me?.isHost);
-
-  const [rulesOpen, setRulesOpen] = useState(false);
   const [selectionState, setSelectionState] = useState<{
     fen: string;
     sq: Square | null;
@@ -383,89 +378,156 @@ export function ChessGameArena({
       ? room.players.find((p) => p.playerId === ch.winnerIds[0])
       : null;
 
+  const moveLog: ArenaLogEntry[] = [...ch.moves].reverse().map((m) => ({
+    id: `${m.moveNumber}-${m.san}`,
+    label: `${m.color === "w" ? "White" : "Black"}: ${m.san}`,
+    detail: `${m.from} to ${m.to}`,
+  }));
+
+  const capturedRows = [
+    {
+      playerId: "white",
+      label: "White captures",
+      value: ch.captured.byWhite.map((p) => p.toUpperCase()).join("") || "None",
+    },
+    {
+      playerId: "black",
+      label: "Black captures",
+      value: ch.captured.byBlack.map((p) => p.toUpperCase()).join("") || "None",
+    },
+    {
+      playerId: "edge",
+      label: "Material edge",
+      value:
+        ch.captured.whiteAdvantage === 0
+          ? "Even"
+          : ch.captured.whiteAdvantage > 0
+            ? `White +${ch.captured.whiteAdvantage}`
+            : `Black +${Math.abs(ch.captured.whiteAdvantage)}`,
+    },
+  ];
+
   return (
-    <div className="space-y-4">
-      <header className="nb-panel rounded-3xl p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="rounded-2xl border-2 border-[#1E1E24] bg-[#06D6A0] p-1.5 shadow-[2px_2px_0px_#1E1E24]">
-              <ChessBoardIllustration className="h-11 w-11" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-xl font-bold text-[#1E1E24] sm:text-2xl dark:text-[#F8F9FA]">
-                  Chess
-                </h2>
-                <span className="rounded-lg border-2 border-[#1E1E24] bg-[#FFD166] px-2.5 py-0.5 text-[11px] font-extrabold text-[#1E1E24]">
-                  {TIME_CONTROL_LABELS[ch.timeControl]}
-                </span>
-                {ch.inCheck && !isFinished && (
-                  <span className="animate-pulse rounded-lg border-2 border-[#1E1E24] bg-[#FF6B6B] px-2.5 py-0.5 text-[11px] font-extrabold text-[#1E1E24]">
-                    CHECK!
-                  </span>
-                )}
-              </div>
-              <p className="text-xs font-bold text-[#4A4A55] dark:text-[#B8C0D4]">
-                {isFinished
-                  ? (ch.endReason ?? "Match complete")
-                  : isMyTurn
-                    ? "Your turn! Tap a piece to inspect legal moves."
-                    : `${ch.turn === "w" ? "White" : "Black"} is thinking...`}
-              </p>
-            </div>
+    <>
+    <GameArenaShell
+      room={room}
+      playerId={playerId}
+      gameId="chess"
+      onBackToLobby={onBackToLobby}
+      onLeaveRoom={onLeaveRoom}
+      onPlayAgain={onPlayAgain}
+      onSetBotDifficulty={onSetBotDifficulty}
+      turnPlayerId={ch.turn === "w" ? ch.whitePlayerId : ch.blackPlayerId}
+      log={moveLog}
+      logTitle="Move History"
+      scoreRows={capturedRows}
+      utilities={
+        <>
+          <div className="flex items-center justify-between text-[11px] font-extrabold text-[#1E1E24] dark:text-[#F8F9FA]">
+            <span className="opacity-70">Time control</span>
+            <span>{TIME_CONTROL_LABELS[ch.timeControl]}</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <HowToPlayButton
-              open={rulesOpen}
-              onToggle={() => setRulesOpen((prev) => !prev)}
-            />
-            <button
-              type="button"
-              onClick={() => {
-                playSound("penClick");
-                setFlipOverride({ baseColor: myColor, flipped: !flipped });
-              }}
-              className="nb-btn-sm rounded-xl bg-[#FFD166] px-3 py-1.5 text-xs font-extrabold text-[#1E1E24]"
-            >
-              Flip Board
-            </button>
-            {isHost && (
+          {isHost && onSetTimeControl && (
+            <div className="grid grid-cols-2 gap-1">
+              {(Object.keys(TIME_CONTROL_LABELS) as ChessTimeControl[]).map(
+                (tc) => (
+                  <button
+                    key={tc}
+                    type="button"
+                    onClick={() => {
+                      playSound("penClick");
+                      onSetTimeControl(tc);
+                    }}
+                    className={`cursor-pointer rounded-lg border-2 border-[#1E1E24] px-1 py-1 text-[10px] font-extrabold text-[#1E1E24] ${
+                      ch.timeControl === tc
+                        ? "bg-[#FFD166]"
+                        : "bg-white dark:bg-[#171A26] dark:text-[#F8F9FA]"
+                    }`}
+                  >
+                    {TIME_CONTROL_LABELS[tc]}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              playSound("penClick");
+              setFlipOverride({ baseColor: myColor, flipped: !flipped });
+            }}
+            className="nb-btn-sm w-full cursor-pointer rounded-lg bg-[#FFD166] px-2 py-1.5 text-[11px] font-extrabold text-[#1E1E24]"
+          >
+            Flip Board
+          </button>
+
+          {!isFinished && myColor && (
+            <div className="flex gap-1.5">
               <button
                 type="button"
+                disabled={Boolean(ch.drawOfferedBy)}
                 onClick={() => {
                   playSound("penClick");
-                  onBackToLobby();
+                  onOfferDraw();
                 }}
-                className="nb-btn-sm inline-flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-[#1E1E24] dark:bg-[#171A26] dark:text-[#F8F9FA]"
+                className="nb-btn-sm flex-1 cursor-pointer rounded-lg bg-white px-1 py-1.5 text-[10px] font-extrabold text-[#1E1E24] disabled:opacity-50 dark:bg-[#171A26] dark:text-[#F8F9FA]"
               >
-                <BackArrowIcon className="h-3.5 w-3.5" />
-                <span>Lobby</span>
+                {ch.drawOfferedBy === playerId ? "Draw Sent" : "Offer Draw"}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                playSound("penClick");
-                onLeaveRoom();
-              }}
-              className="nb-btn-sm rounded-xl bg-[#FAF8F5] px-3 py-1.5 text-xs font-extrabold text-[#1E1E24] dark:bg-[#14161F] dark:text-[#F8F9FA]"
-            >
-              Leave
-            </button>
-          </div>
-        </div>
+              {!confirmResign ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("penClick");
+                    setResignState({ fen, active: true });
+                  }}
+                  className="nb-btn-sm flex-1 cursor-pointer rounded-lg bg-[#FF6B6B] px-1 py-1.5 text-[10px] font-extrabold text-[#1E1E24]"
+                >
+                  Resign
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("miss");
+                    onResign();
+                    setResignState({ fen, active: false });
+                  }}
+                  className="nb-btn-sm flex-1 animate-pulse cursor-pointer rounded-lg bg-[#FF3B30] px-1 py-1.5 text-[10px] font-extrabold text-white"
+                >
+                  Confirm
+                </button>
+              )}
+            </div>
+          )}
 
-        <SessionLeaderboardStrip room={room} playerId={playerId} />
-      </header>
-
-      <GameRulesDrawer
-        gameId="chess"
-        open={rulesOpen}
-        onClose={() => setRulesOpen(false)}
-      />
-
-      <BotStatusBanner bot={room.bot} />
+          <p className="text-[10px] leading-snug font-bold text-[#4A4A55] dark:text-[#B8C0D4]">
+            {isFinished
+              ? (ch.endReason ?? "Match complete")
+              : isMyTurn
+                ? "Your turn. Tap a piece to see legal moves."
+                : `${ch.turn === "w" ? "White" : "Black"} is thinking...`}
+          </p>
+        </>
+      }
+      stage={
+        <div className="flex h-full w-full flex-col items-center justify-center gap-1">
+          {isFinished && (
+            <div className="nb-card flex w-full max-w-[520px] items-center gap-2 rounded-xl bg-[#FFD166] px-2 py-1 text-[#1E1E24]">
+              <TrophyDoodleIcon className="h-5 w-5 shrink-0" />
+              <p className="truncate text-[11px] font-extrabold">
+                {winnerPlayer ? `${winnerPlayer.displayName} wins! ` : "Draw game! "}
+                {ch.endReason ?? ""}
+              </p>
+            </div>
+          )}
+          {ch.inCheck && !isFinished && (
+            <span className="animate-pulse rounded-lg border-2 border-[#1E1E24] bg-[#FF6B6B] px-2.5 py-0.5 text-[11px] font-extrabold text-[#1E1E24]">
+              CHECK!
+            </span>
+          )}
 
       {/* Incoming Draw Offer Banner */}
       {!isFinished && ch.drawOfferedBy && ch.drawOfferedBy !== playerId && myColor && (
@@ -498,17 +560,17 @@ export function ChessGameArena({
         </div>
       )}
 
-      {/* Main Chess Table Layout */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left: Board + Clocks */}
-        <div className="space-y-3 lg:col-span-7 xl:col-span-8">
           {renderPlayerClockCard(topColor)}
 
-          <div className="nb-card mx-auto w-full max-w-[540px] rounded-3xl bg-white p-2.5 sm:p-4 dark:bg-[#1E2230]">
+          <div className="mx-auto w-full max-w-[min(520px,50dvh)]">
             <div
               role="grid"
               aria-label="8 by 8 Chess Board"
-              className="grid aspect-square grid-cols-8 overflow-hidden rounded-2xl border-[3px] border-[#1E1E24] shadow-[4px_4px_0px_#1E1E24]"
+              className={`grid aspect-square w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-2xl border-[3px] border-[#1E1E24] shadow-[5px_5px_0px_#1E1E24] ${
+                !isFinished && myColor && !isMyTurn
+                  ? "animate-chess-turn-glow"
+                  : ""
+              }`}
             >
               {displayRanks.map((rank, rIdx) =>
                 displayFiles.map((file, fIdx) => {
@@ -523,14 +585,12 @@ export function ChessGameArena({
                   const isCheckedKing = checkedKingSquare === sq;
                   const legalTarget = legalTargetsMap.get(sq);
 
-                  let bgClass = isLightSq
-                    ? "bg-[#FAF8F5] dark:bg-[#E7E0D3]"
-                    : "bg-[#6CA6C1] dark:bg-[#3B6B85]";
+                  let bgClass = isLightSq ? "bg-[#EBECD0]" : "bg-[#739552]";
                   if (isLastFrom || isLastTo) {
-                    bgClass = isLightSq ? "bg-[#FFF1A8]" : "bg-[#F3D15B]";
+                    bgClass = isLightSq ? "bg-[#F6F09A]" : "bg-[#BACB4A]";
                   }
                   if (isSelected) {
-                    bgClass = "bg-[#06D6A0]";
+                    bgClass = isLightSq ? "bg-[#F5F682]" : "bg-[#C9D654]";
                   }
 
                   return (
@@ -541,29 +601,38 @@ export function ChessGameArena({
                       aria-label={`Square ${sq}${
                         piece ? ` ${piece.color} ${piece.type}` : ""
                       }`}
-                      className={`relative flex items-center justify-center select-none transition-colors duration-150 ${bgClass} ${
+                      className={`relative flex min-h-0 min-w-0 items-center justify-center select-none transition-colors duration-150 ${bgClass} ${
                         isCheckedKing
-                          ? "ring-4 ring-inset ring-[#FF3B30] shadow-[inset_0_0_14px_rgba(255,59,48,0.8)]"
+                          ? "shadow-[inset_0_0_0_4px_#E8453C,inset_0_0_18px_rgba(232,69,60,0.75)]"
                           : ""
                       }`}
                     >
-                      {/* Coordinate labels along bottom-right / top-left notebook edges */}
+                      {/* Coordinate labels, tinted like chess.com corner tags */}
                       {fIdx === 0 && (
-                        <span className="pointer-events-none absolute top-0.5 left-1 text-[9px] leading-none font-extrabold text-[#1E1E24]/70 sm:text-[10px]">
+                        <span
+                          className={`pointer-events-none absolute top-0.5 left-1 text-[9px] leading-none font-extrabold sm:text-[11px] ${
+                            isLightSq ? "text-[#739552]" : "text-[#EBECD0]"
+                          }`}
+                        >
                           {rank}
                         </span>
                       )}
                       {rIdx === 7 && (
-                        <span className="pointer-events-none absolute right-1 bottom-0.5 text-[9px] leading-none font-extrabold text-[#1E1E24]/70 sm:text-[10px]">
+                        <span
+                          className={`pointer-events-none absolute right-1 bottom-0.5 text-[9px] leading-none font-extrabold sm:text-[11px] ${
+                            isLightSq ? "text-[#739552]" : "text-[#EBECD0]"
+                          }`}
+                        >
                           {file}
                         </span>
                       )}
 
                       {piece && (
                         <ChessPieceSvg
+                          key={`${piece.color}${piece.type}-${sq}`}
                           type={piece.type as ChessPieceType}
                           color={piece.color as ChessPieceColor}
-                          className={`relative z-10 h-[82%] w-[82%] transition-transform duration-150 ${
+                          className={`animate-chess-piece relative z-10 h-[84%] w-[84%] drop-shadow-[0_2px_1px_rgba(0,0,0,0.35)] transition-transform duration-150 ${
                             isSelected ? "scale-110 -translate-y-0.5" : ""
                           }`}
                         />
@@ -571,10 +640,12 @@ export function ChessGameArena({
 
                       {/* Legal destination target dots / capture rings */}
                       {legalTarget && !piece && (
-                        <span className="pointer-events-none z-20 h-3.5 w-3.5 rounded-full border-2 border-[#1E1E24]/40 bg-[#1E1E24]/30 sm:h-4 sm:w-4" />
+                        <span className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+                          <span className="h-[26%] w-[26%] rounded-full bg-[#1E1E24]/25" />
+                        </span>
                       )}
                       {legalTarget && piece && (
-                        <span className="pointer-events-none absolute inset-1 z-20 rounded-full border-[3.5px] border-[#FF6B6B]/90" />
+                        <span className="pointer-events-none absolute inset-[6%] z-20 rounded-full border-[5px] border-[#1E1E24]/25" />
                       )}
                     </button>
                   );
@@ -584,10 +655,9 @@ export function ChessGameArena({
           </div>
 
           {renderPlayerClockCard(bottomColor)}
-        </div>
 
-        {/* Right: Move List + Controls */}
-        <aside className="flex flex-col gap-3 lg:col-span-5 xl:col-span-4">
+        {/* Legacy inline panel: the shell rails now carry controls and notation */}
+        <aside className="hidden" aria-hidden="true">
           {!isFinished && myColor && (
             <section className="nb-panel rounded-3xl p-4">
               <div className="flex flex-wrap gap-2">
@@ -712,7 +782,9 @@ export function ChessGameArena({
             </section>
           )}
         </aside>
-      </div>
+        </div>
+      }
+    />
 
       {/* Pawn Promotion Picker Modal */}
       {pendingPromo && (
@@ -767,6 +839,6 @@ export function ChessGameArena({
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
