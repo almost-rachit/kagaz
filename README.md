@@ -24,7 +24,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in two browser tabs to create a 4-letter room in one tab, join in the other, toggle Ready states, and sync in real time.
+Open (https://kagaz-olive.vercel.app/) in two browser tabs to create a 4-letter room in one tab, join in the other, toggle Ready states, and sync in real time.
 
 ## Build & Checks
 
