@@ -1,4 +1,4 @@
-# Kagaz — Paper Party Hub
+# Kagaz-Paper Party Hub
 
 Kagaz is a real-time multiplayer pen-and-paper mini-game hub built with Next.js App Router, Tailwind CSS v4, and a native WebSocket (`ws`) room server.
 
